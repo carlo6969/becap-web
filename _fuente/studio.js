@@ -440,7 +440,6 @@ $('#qtyIn').oninput = e => { S.qty = String(clampQty(e.target.value)); renderSpe
 $('#qtyIn').onblur = e => { e.target.value = S.qty; };
 function entregaUI(){ const E = ENT(); $$('#qDel .opt').forEach(x => x.classList.toggle('on', x.dataset.e === S.entrega)); $('#qDelN').textContent = `Lista ${E.normalDias} días después de confirmar tu pedido`; $('#qDelU').textContent = `Lista ${E.urgenteDias} días después de confirmar tu pedido`; $('#qDelP').textContent = `+${money(+E.urgente || 0)}${porGorra() ? ' por gorra' : ' por pedido'}`; }
 $('#qDel').onclick = e => { const b = e.target.closest('[data-e]'); if(!b) return; S.entrega = b.dataset.e; entregaUI(); renderSpec(); };
-$('#qDate').min = new Date().toISOString().slice(0,10);
 const cm = n => (Math.round(n*10)/10).toString().replace(/\.0$/, '');
 function placeText(z){ const i = S.decals[z]._info; if(!i) return ''; return i.gap != null ? (z==='front' ? `a ${cm(i.gap)} cm de la visera` : `a ${cm(i.gap)} cm del borde inferior`) : 'arriba del ajustador'; }
 function decalText(z){
@@ -497,42 +496,67 @@ function makePDF(F = folio()){
   doc.setFillColor(255, 210, 74); doc.rect(0, 0, W, 26, 'F');
   txt('BE CAP', M, 12, {b:1, s:20}); txt('Orden de producción · Be Cap Studio', M, 19.5, {s:10.5});
   txt(`Folio ${F}`, W-M, 12, {b:1, s:11, a:'right'}); txt(new Date().toLocaleString('es-MX', {dateStyle:'long', timeStyle:'short'}), W-M, 19.5, {s:9.5, a:'right'});
-  y = 34;
+  // todo se acomoda por renglones: cada texto se parte a su ancho y el renglón crece con lo más alto, así nada se encima
+  const H = 279.4, BOTTOM = 262;
+  const wrap = (s, w, sz=9.5, bold=false) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(sz); return doc.splitTextToSize(String(s), w); };
+  const block = (lines, x, yy, o={}) => { doc.setFont('helvetica', o.b ? 'bold' : 'normal'); doc.setFontSize(o.s || 9.5); doc.setTextColor(...(o.c || [20,20,20])); doc.text(lines, x, yy, o.a ? {align:o.a} : undefined); };
+  const LH = 4.3;
+  const need = h => { if(y + h > BOTTOM){ doc.addPage(); y = M + 6; } };
+  y = 36;
   const nm = $('#qName').value.trim() || '—';
-  const info = [['Cliente', nm], ['Piezas', S.qty], ['Uso', $('#qUse').value], ['Para cuándo', $('#qDate').value || 'Sin fecha'], ['Entrega', entregaTxt()], ['Gorra', `${T().name} ${T().sub} · unitalla 58 cm · strapback`], ['Color', CUR().n]];
-  info.forEach((r, i) => { const x = M + (i % 2) * 96, yy = y + Math.floor(i/2) * 7; txt(r[0] + ':', x, yy, {b:1, s:9.5}); txt(r[1], x + 24, yy, {s:9.5}); });
-  y += 24;
+  // datos del pedido: dos columnas, etiqueta de 22 mm y valor que se parte a su ancho
+  const info = [['Cliente', nm], ['Piezas', S.qty], ['Uso', $('#qUse').value], ['Color', CUR().n], ['Gorra', `${T().name} ${T().sub} · unitalla 58 cm · strapback`], ['Entrega', entregaTxt()]];
+  const colW = (W - 2*M - 8) / 2, labW = 22;
+  for(let i = 0; i < info.length; i += 2){
+    const pair = info.slice(i, i + 2).map(r => wrap(r[1], colW - labW));
+    pair.forEach((ls, k) => { const x = M + k*(colW + 8); block(info[i+k][0] + ':', x, y, {b:1}); block(ls, x + labW, y, {c:[40,40,40]}); });
+    y += Math.max(...pair.map(l => l.length)) * LH + 2.6;
+  }
+  y += 2;
   // vistas
-  const views = [['front','Frente'], ['left','Lateral izq.'], ['right','Lateral der.'], ['back','Atrás']], iw = (W - 2*M - 9) / 4;
-  views.forEach(([v, n], i) => { const x = M + i*(iw + 3); doc.addImage(shot(v), 'JPEG', x, y, iw, iw); txt(n, x + iw/2, y + iw + 4.5, {s:8.5, a:'center', c:[90,90,90]}); });
-  y += iw + 11;
-  // zonas
+  const views = [['front','Frente'], ['left','Lateral izq.'], ['right','Lateral der.'], ['back','Atrás']], iw = 40, vx = (W - (4*iw + 9)) / 2;
+  views.forEach(([v, n], i) => { const x = vx + i*(iw + 3); doc.addImage(shot(v), 'JPEG', x, y, iw, iw); txt(n, x + iw/2, y + iw + 4.5, {s:8.5, a:'center', c:[90,90,90]}); });
+  y += iw + 13;
+  // personalización: zona | descripción | logo | precio, cada uno en su columna
   txt('Personalización', M, y, {b:1, s:12}); y += 3;
-  doc.setDrawColor(220); doc.line(M, y, W-M, y); y += 5;
+  doc.setDrawColor(220); doc.line(M, y, W-M, y); y += 6;
+  const cZ = M, cD = M + 36, cPw = 24, cLw = 24, cL = W - M - cPw - cLw, dW = cL - cD - 4;
   Object.keys(ZONES).forEach(z => {
     const d = S.decals[z], has = hasContent(d), p = zonePrice(z);
-    txt(ZL[z], M, y, {b:1, s:10}); txt(has ? '+' + money(p) + ' c/u' : '—', W-M, y, {b:1, s:10, a:'right'});
-    const lines = doc.splitTextToSize(has ? decalText(z) : 'Lisa (sin bordado)', W - 2*M - 62);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(60,60,60); doc.text(lines, M + 40, y);
-    let hgt = lines.length * 4.4;
-    if(has && d.mode==='logo' && d.img){ const r = d.img.width / d.img.height, lh = 14, lw = Math.min(30, lh*r); try { doc.addImage(d.img.toDataURL('image/png'), 'PNG', W - M - 22 - lw, y - 3.5, lw, lw / r); } catch(e){} hgt = Math.max(hgt, lw / r + 1); }
-    y += hgt + 3.5; doc.setDrawColor(235); doc.line(M, y - 2.5, W-M, y - 2.5); y += 2;
+    const lines = wrap(has ? decalText(z) : 'Lisa (sin bordado)', dW);
+    const zl = wrap(ZL[z], cD - cZ - 3, 10, true);
+    let lw = 0, lh = 0, src = null;
+    if(has && d.mode==='logo' && d.img){ const r = d.img.width / d.img.height; lw = Math.min(cLw - 4, 16 * r); lh = lw / r; if(lh > 16){ lh = 16; lw = lh * r; } try { src = d.img.toDataURL('image/png'); } catch(e){} }
+    const hgt = Math.max(lines.length * LH, zl.length * LH, src ? lh - 1 : 0);
+    need(hgt + 6);
+    block(zl, cZ, y, {b:1, s:10});
+    block(lines, cD, y, {c:[60,60,60]});
+    if(src){ try { doc.addImage(src, 'PNG', cL + (cLw - lw)/2, y - 3.2, lw, lh); } catch(e){} }
+    txt(has ? '+' + money(p) + ' c/u' : '—', W-M, y, {b:1, s:10, a:'right'});
+    y += hgt + 2.2; doc.setDrawColor(235); doc.line(M, y - 0.5, W-M, y - 0.5); y += 4.6;
   });
-  // precios
-  y += 2;
-  const row = (a, b, o={}) => { txt(a, M + 90, y, {s:o.s || 10, b:o.b}); txt(b, W-M, y, {s:o.s || 10, b:o.b, a:'right'}); y += o.s ? 7 : 5.5; };
+  // precios: la descripción se parte si es larga y el importe va siempre a la derecha
+  y += 1;
+  const pX = M + 78, pW = W - M - 30 - pX;
+  const row = (a, b, o={}) => { const ls = wrap(a, pW, 10, o.b); need(ls.length * 4.6 + 2); block(ls, pX, y, {s:10, b:o.b}); txt(b, W-M, y, {s:10, b:o.b, a:'right'}); y += ls.length * 4.6 + 1.6; };
   row('Gorra', q.base ? money(q.base) + ' c/u' : 'por confirmar');
   row('Personalización (por gorra)', money(q.extra) + ' c/u');
   row(q.base ? 'Precio por gorra' : 'Personalización por gorra', money(q.unit), {b:1});
   q.zones.filter(x => x.dg).forEach(x => row(digLabel(x), '+' + money(x.dg)));
   if(q.urg) row(urgLabel(q), '+' + money(q.urg));
-  doc.setFillColor(20,20,20); doc.rect(M + 86, y - 4.6, W - 2*M - 86, 9, 'F');
-  txt(`Total estimado (${S.qty} pz)`, M + 90, y + 1.4, {b:1, s:11, c:[255,210,74]}); txt((S.qty.endsWith('+') ? 'desde ' : '') + money(q.total), W-M-3, y + 1.4, {b:1, s:11, c:[255,255,255], a:'right'});
-  y += 12;
+  y += 2; need(12);
+  doc.setFillColor(20,20,20); doc.rect(pX - 4, y - 4.6, W - M - pX + 4, 9, 'F');
+  txt(`Total estimado (${S.qty} pz)`, pX, y + 1.4, {b:1, s:11, c:[255,210,74]}); txt(money(q.total), W-M-3, y + 1.4, {b:1, s:11, c:[255,255,255], a:'right'});
+  y += 11;
   const notes = $('#qNotes').value.trim();
-  if(notes){ txt('Comentarios del cliente', M, y, {b:1, s:10}); y += 5; const l = doc.splitTextToSize(notes, W - 2*M); doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.text(l, M, y); y += l.length*4.4 + 3; }
-  txt(`${q.base ? '' : 'Total sin el precio de la gorra. '}Precio estimado generado por Be Cap Studio; Be Cap confirma la cotización final por WhatsApp.`, M, 268, {s:8, c:[110,110,110]});
-  txt('Be Cap · Av. Revolución 503, Pachuca, Hgo. · WhatsApp 771 288 4753', M, 273, {s:8, c:[110,110,110]});
+  if(notes){ const l = wrap(notes, W - 2*M); need(l.length * LH + 8); txt('Comentarios del cliente', M, y, {b:1, s:10}); y += 5.5; block(l, M, y, {c:[40,40,40]}); y += l.length * LH + 3; }
+  // pie en cada hoja
+  const pages = doc.getNumberOfPages();
+  for(let i = 1; i <= pages; i++){
+    doc.setPage(i);
+    txt(`${q.base ? '' : 'Total sin el precio de la gorra. '}Precio estimado generado por Be Cap Studio; Be Cap confirma la cotización final por WhatsApp.`, M, H - 12, {s:8, c:[110,110,110]});
+    txt('Be Cap · Av. Revolución 503, Pachuca, Hgo. · WhatsApp 771 288 4753' + (pages > 1 ? `   ·   Hoja ${i} de ${pages}` : ''), M, H - 7.5, {s:8, c:[110,110,110]});
+  }
   return {doc, F};
 }
 async function downloadPDF(){
@@ -570,7 +594,7 @@ async function sendQuote(){
     ...(q.urg ? [`${urgLabel(q)}: +${money(q.urg)}`] : []),
     `Total estimado (${S.qty} pz): ${S.qty.endsWith('+') ? 'desde ' : ''}${money(q.total)}${q.base ? '' : ' + gorra'}`,
   ];
-  const detalle = `${specText().map(l=>'• '+l).join('\n')}\n• Piezas: ${S.qty}\n• Entrega: ${entregaTxt()}\n• Uso: ${$('#qUse').value}${$('#qDate').value?'\n• Para: '+$('#qDate').value:''}${$('#qNotes').value.trim()?'\n• Notas: '+$('#qNotes').value.trim():''}`;
+  const detalle = `${specText().map(l=>'• '+l).join('\n')}\n• Piezas: ${S.qty}\n• Entrega: ${entregaTxt()}\n• Uso: ${$('#qUse').value}${$('#qNotes').value.trim()?'\n• Notas: '+$('#qNotes').value.trim():''}`;
   const up = await uploadQuote(F, nm, q, `${detalle}\n\nCotización estimada:\n${precio.map(l=>'• '+l).join('\n')}`);
   let files = '';
   if(up){
