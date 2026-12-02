@@ -12,6 +12,9 @@ Options -Indexes
   <FilesMatch "\.(html)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
+  <FilesMatch "^(precios|productos|conexion-panel)\.js$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
   <FilesMatch "\.(webp|jpg|png|glb)$">
     Header set Cache-Control "public, max-age=2592000"
   </FilesMatch>
