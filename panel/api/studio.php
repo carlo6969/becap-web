@@ -59,6 +59,12 @@ q("INSERT INTO cotizaciones (cliente_id, fecha, vigencia, estado, notas, creado,
 $id = (int)db()->lastInsertId();
 $desc = txt('Gorra personalizada Be Cap Studio 3D' . ($folio_web ? " · $folio_web" : ''), 200);
 $partidas = [['producto_web_id' => null, 'inventario_id' => null, 'descripcion' => $desc, 'cantidad' => $piezas, 'precio' => $unit, 'importe' => round($piezas * $unit, 2)]];
+$dig = json_decode((string)($_POST['digitalizado'] ?? '[]'), true);
+foreach (array_slice(is_array($dig) ? $dig : [], 0, 4) as $dg) {
+  $pd = max(0.0, min(100000.0, num($dg['p'] ?? 0)));
+  $dd = txt($dg['d'] ?? 'Digitalizado', 200) ?: 'Digitalizado';
+  if ($pd > 0) $partidas[] = ['producto_web_id' => null, 'inventario_id' => null, 'descripcion' => $dd, 'cantidad' => 1, 'precio' => $pd, 'importe' => $pd];
+}
 if ($urgente) $partidas[] = ['producto_web_id' => null, 'inventario_id' => null, 'descripcion' => 'Entrega urgente', 'cantidad' => 1, 'precio' => $cargo_urg, 'importe' => $cargo_urg];
 $sub = guardar_partidas('cotizacion', $id, $partidas);
 q('UPDATE cotizaciones SET subtotal=?, total=? WHERE id=?', [$sub, $sub, $id]);

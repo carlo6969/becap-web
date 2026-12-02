@@ -672,3 +672,5 @@ footer a:hover,footer ul button:hover{color:var(--yellow)}
   .hc-tabs button{height:36px;padding:0 13px;font-size:13px}
   .hc-s p{font-size:15px}
 }
+
+.st-ls{text-transform:none;letter-spacing:0;font-weight:600;opacity:.75;margin-left:6px}

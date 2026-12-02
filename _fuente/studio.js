@@ -309,10 +309,13 @@ $('#stReset').onclick = () => { S = defaults(); zone = 'front'; for(const z in Z
 let hinted = false; canvas.addEventListener('pointerdown', () => { if(!hinted){ hinted = true; $('#stHint').style.opacity = 0; } controls.autoRotate=false; $('#stRot').classList.remove('on'); });
 
 /* ---------------- precios (studio/precios.js) ---------------- */
-const PRE = Object.assign({ entrega:{normalDias:15, urgenteDias:5, urgente:60, urgentePor:'pedido'}, gorra:{}, texto:{bordado3d:38, bordado2d:38, parche:38, dtf:38}, logo:{bordado3d:205, bordado2d:185, parche:205, dtf:40} }, window.BECAP_PRECIOS || {});
+const PRE = Object.assign({ entrega:{normalDias:15, urgenteDias:5, urgente:60, urgentePor:'pedido'}, gorra:{}, poner:{texto:38, logo:40}, digitalizado:{bordado3d:205, bordado2d:185, parche:205, dtf:40}, digitalizadoEnTexto:true }, window.BECAP_PRECIOS || {});
 const TK = {puff:'bordado3d', flat:'bordado2d', patch:'parche', dtf:'dtf'};
-const priceOf = (mode, tech) => { const t = mode==='text' ? PRE.texto : PRE.logo; return Math.max(0, +(typeof t === 'number' ? t : (t && t[TK[tech]])) || 0); };
-const zonePrice = z => { const d = S.decals[z]; return hasContent(d) ? priceOf(d.mode, d.tech) : 0; };
+// "¿Qué quieres poner?": precio por gorra. Digitalizado: cargo fijo por pedido, por zona con diseño.
+const ponerOf = mode => Math.max(0, +((PRE.poner || {})[mode==='text' ? 'texto' : 'logo']) || 0);
+const digOf = (mode, tech) => (mode==='logo' || PRE.digitalizadoEnTexto) ? Math.max(0, +((PRE.digitalizado || {})[TK[tech]]) || 0) : 0;
+const zonePrice = z => { const d = S.decals[z]; return hasContent(d) ? ponerOf(d.mode) : 0; };
+const zoneDig = z => { const d = S.decals[z]; return hasContent(d) ? digOf(d.mode, d.tech) : 0; };
 const basePrice = () => Math.max(0, +(PRE.gorra || {})[T().id] || 0);
 const money = n => '$' + Math.round(n).toLocaleString('es-MX');
 const qtyN = () => parseInt(S.qty, 10) || 1;
@@ -321,11 +324,12 @@ const ENT = () => Object.assign({normalDias:15, urgenteDias:5, urgente:60, urgen
 const porGorra = () => ENT().urgentePor === 'gorra';
 const entregaTxt = () => S.entrega === 'urgente' ? `Urgente · lista ${ENT().urgenteDias} días después de confirmar el pedido` : `Normal · lista ${ENT().normalDias} días después de confirmar el pedido`;
 function quote(){
-  const zones = Object.keys(ZONES).filter(z => hasContent(S.decals[z])).map(z => ({z, p:zonePrice(z)}));
-  const extra = zones.reduce((s, x) => s + x.p, 0), base = basePrice(), unit = base + extra, n = qtyN();
+  const zones = Object.keys(ZONES).filter(z => hasContent(S.decals[z])).map(z => ({z, p:zonePrice(z), dg:zoneDig(z)}));
+  const extra = zones.reduce((s, x) => s + x.p, 0), dig = zones.reduce((s, x) => s + x.dg, 0), base = basePrice(), unit = base + extra, n = qtyN();
   const urgU = S.entrega === 'urgente' ? Math.max(0, +ENT().urgente || 0) : 0, urg = porGorra() ? urgU * n : urgU;
-  return {zones, extra, base, unit, n, urgU, urg, total: unit*n + urg};
+  return {zones, extra, dig, base, unit, n, urgU, urg, total: unit*n + dig + urg};
 }
+const digLabel = x => `Digitalizado ${ZL[x.z].toLowerCase()} · ${TECH[S.decals[x.z].tech]} (pago único)`;
 const urgLabel = q => `Entrega urgente${porGorra() ? ` (${money(q.urgU)} c/u)` : ''}`;
 
 /* ---------------- UI ---------------- */
@@ -387,7 +391,7 @@ function decalUI(){
   $$('#dFont option').forEach(o => { const ok = d.tech!=='puff' || WIDE.includes(o.value); o.disabled = !ok; o.textContent = FONTN[o.value] + (ok ? '' : ' (no disponible en 3D)'); });
   $('#dFont').value = d.font;
   $('#dFileL').textContent = d.imgName ? `✓ ${d.imgName} · toca para cambiar` : 'Sube tu logo (PNG, JPG; quitamos el fondo liso)';
-  $$('#dTech .opt').forEach(b => { b.classList.toggle('on', b.dataset.t===d.tech); const p = b.querySelector('.pr'); if(p) p.textContent = '+' + money(priceOf(d.mode==='none' ? 'text' : d.mode, b.dataset.t)); });
+  $$('#dTech .opt').forEach(b => { b.classList.toggle('on', b.dataset.t===d.tech); const p = b.querySelector('.pr'); if(p){ const v = digOf(d.mode==='none' ? 'text' : d.mode, b.dataset.t); p.textContent = v ? '+' + money(v) + ' pago único' : 'Sin costo'; } });
   $('#tintRow').style.display = logo && (d.tech==='puff' || d.tech==='flat') ? '' : 'none';
   $('#patchOpts').style.display = d.tech==='patch' ? '' : 'none';
   $$('#patchSw button').forEach(b => b.classList.toggle('on', b.dataset.pa===d.patch));
@@ -404,9 +408,9 @@ function decalUI(){
   priceUI();
 }
 function priceUI(){
-  const q = quote(), zp = zonePrice(zone);
-  $('#zPrice').innerHTML = `<span>${esc(ZL[zone])}: <b>${zp ? '+' + money(zp) : 'sin costo'}</b></span><span>Personalización: <b>${q.extra ? '+' + money(q.extra) : '$0'}</b> por gorra</span>`;
-  $$('#dMode .opt').forEach(b => { const s = b.querySelector('.pr'); if(!s) return; const m = b.dataset.m; s.textContent = m==='text' ? '+' + money(priceOf('text', D().tech)) : m==='logo' ? 'desde +' + money(Math.min(...Object.keys(TK).map(t => priceOf('logo', t)))) : ''; });
+  const q = quote(), zp = zonePrice(zone), zd = zoneDig(zone);
+  $('#zPrice').innerHTML = `<span>${esc(ZL[zone])}: <b>${zp ? '+' + money(zp) + ' por gorra' : 'sin costo'}</b>${zd ? ` + digitalizado <b>${money(zd)}</b>` : ''}</span><span>Personalización: <b>${q.extra ? '+' + money(q.extra) : '$0'}</b> por gorra${q.dig ? ` · digitalizado <b>${money(q.dig)}</b> pago único` : ''}</span>`;
+  $$('#dMode .opt').forEach(b => { const s = b.querySelector('.pr'); if(!s) return; const m = b.dataset.m; s.textContent = m==='text' || m==='logo' ? '+' + money(ponerOf(m)) + ' por gorra' : ''; });
 }
 const redraw = () => { drawDecal(zone); updateSummary(); decalUI(); };
 $('#zones').onclick = e => { const b = e.target.closest('[data-z]'); if(!b) return; zone = b.dataset.z; decalUI(); goView(zone); };
@@ -458,9 +462,10 @@ function renderSpec(){
   const q = quote();
   $('#spec').innerHTML = specText().map(l => { const [a, ...b] = l.split(': '); return `<b>${esc(a)}:</b> ${esc(b.join(': '))}`; }).join('<br>') + `<br><b>Piezas:</b> ${esc(S.qty)}<br><b>Entrega:</b> ${esc(entregaTxt())}`;
   const rows = [[`Gorra ${T().name} ${T().sub}`, q.base ? money(q.base) : 'por confirmar']]
-    .concat(q.zones.map(x => [`${ZL[x.z]} · ${S.decals[x.z].mode==='text' ? 'Texto' : 'Logo'} · ${TECH[S.decals[x.z].tech]}`, '+' + money(x.p)]));
+    .concat(q.zones.map(x => [`${ZL[x.z]} · ${S.decals[x.z].mode==='text' ? 'Texto' : 'Logo'}`, '+' + money(x.p)]));
   $('#quote').innerHTML = rows.map(r => `<div class="qr"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')
     + `<div class="qr sub"><span>${q.base ? 'Precio por gorra' : 'Personalización por gorra'}</span><b>${money(q.unit)}</b></div>`
+    + q.zones.filter(x => x.dg).map(x => `<div class="qr"><span>${esc(digLabel(x))}</span><b>+${money(x.dg)}</b></div>`).join('')
     + (q.urg ? `<div class="qr"><span>${esc(urgLabel(q))}</span><b>+${money(q.urg)}</b></div>` : '')
     + `<div class="qr tot"><span>Total estimado · ${S.qty} pieza${q.n===1 ? '' : 's'}</span><b>${S.qty.endsWith('+') ? 'desde ' : ''}${money(q.total)}</b></div>`
     + `<p class="qnote">${q.base ? '' : 'Más el precio de la gorra, que te confirmamos por WhatsApp. '}Precio estimado; Be Cap confirma la cotización final.</p>`;
@@ -506,7 +511,7 @@ function makePDF(F = folio()){
   doc.setDrawColor(220); doc.line(M, y, W-M, y); y += 5;
   Object.keys(ZONES).forEach(z => {
     const d = S.decals[z], has = hasContent(d), p = zonePrice(z);
-    txt(ZL[z], M, y, {b:1, s:10}); txt(has ? '+' + money(p) : '—', W-M, y, {b:1, s:10, a:'right'});
+    txt(ZL[z], M, y, {b:1, s:10}); txt(has ? '+' + money(p) + ' c/u' : '—', W-M, y, {b:1, s:10, a:'right'});
     const lines = doc.splitTextToSize(has ? decalText(z) : 'Lisa (sin bordado)', W - 2*M - 62);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(60,60,60); doc.text(lines, M + 40, y);
     let hgt = lines.length * 4.4;
@@ -517,8 +522,9 @@ function makePDF(F = folio()){
   y += 2;
   const row = (a, b, o={}) => { txt(a, M + 90, y, {s:o.s || 10, b:o.b}); txt(b, W-M, y, {s:o.s || 10, b:o.b, a:'right'}); y += o.s ? 7 : 5.5; };
   row('Gorra', q.base ? money(q.base) + ' c/u' : 'por confirmar');
-  row('Personalización', money(q.extra) + ' c/u');
+  row('Personalización (por gorra)', money(q.extra) + ' c/u');
   row(q.base ? 'Precio por gorra' : 'Personalización por gorra', money(q.unit), {b:1});
+  q.zones.filter(x => x.dg).forEach(x => row(digLabel(x), '+' + money(x.dg)));
   if(q.urg) row(urgLabel(q), '+' + money(q.urg));
   doc.setFillColor(20,20,20); doc.rect(M + 86, y - 4.6, W - 2*M - 86, 9, 'F');
   txt(`Total estimado (${S.qty} pz)`, M + 90, y + 1.4, {b:1, s:11, c:[255,210,74]}); txt((S.qty.endsWith('+') ? 'desde ' : '') + money(q.total), W-M-3, y + 1.4, {b:1, s:11, c:[255,255,255], a:'right'});
@@ -538,7 +544,7 @@ $('#qPdf').onclick = downloadPDF;
 // Sube la orden en PDF y los logos originales al panel de Be Cap; regresa los enlaces para el mensaje
 async function uploadQuote(F, nm, q, resumen){
   const fd = new FormData();
-  fd.append('nombre', nm); fd.append('folio', F); fd.append('piezas', String(q.n)); fd.append('unitario', String(q.unit)); fd.append('urgente', String(q.urg)); fd.append('entrega', S.entrega); fd.append('resumen', resumen);
+  fd.append('nombre', nm); fd.append('folio', F); fd.append('piezas', String(q.n)); fd.append('unitario', String(q.unit)); fd.append('urgente', String(q.urg)); fd.append('digitalizado', JSON.stringify(q.zones.filter(x => x.dg).map(x => ({d: digLabel(x), p: x.dg})))); fd.append('entrega', S.entrega); fd.append('resumen', resumen);
   try { await loadPDF(); const {doc} = makePDF(F); const blob = doc.output('blob'); fd.append('pdf', blob, `orden-becap-${F}.pdf`); } catch(e){ console.error(e); }
   Object.keys(ZONES).forEach(z => { const d = S.decals[z]; if(hasContent(d) && d.mode==='logo' && d.file) fd.append('logo_' + z, d.file, d.file.name); });
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 45000);
@@ -557,9 +563,10 @@ async function sendQuote(){
   const btn = $('#stNext'), old = btn.innerHTML; btn.disabled = true; btn.textContent = 'Enviando tu diseño…';
   const q = quote(), F = folio();
   const precio = [
-    ...q.zones.map(x => `${ZL[x.z]}: +${money(x.p)}`),
+    ...q.zones.map(x => `${ZL[x.z]}: +${money(x.p)} c/u`),
     `Gorra: ${q.base ? money(q.base) + ' c/u' : 'por confirmar'}`,
     `${q.base ? 'Precio por gorra' : 'Personalización por gorra'}: ${money(q.unit)}`,
+    ...q.zones.filter(x => x.dg).map(x => `${digLabel(x)}: +${money(x.dg)}`),
     ...(q.urg ? [`${urgLabel(q)}: +${money(q.urg)}`] : []),
     `Total estimado (${S.qty} pz): ${S.qty.endsWith('+') ? 'desde ' : ''}${money(q.total)}${q.base ? '' : ' + gorra'}`,
   ];

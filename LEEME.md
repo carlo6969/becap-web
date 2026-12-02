@@ -6,7 +6,7 @@ Sitio estático publicado en Hostinger desde la rama `main`.
 - `studio/`: modelo 3D de la gorra (`becap-gorra.glb`) y texturas de Be Cap Studio 3D.
 - `_fuente/`: código sin minificar. `node build.mjs` regenera `index.html` (requiere `npm i terser csso`).
 - Catálogo de tipos y colores de gorra: `_fuente/catalogo.js` (del PDF "ORIGINAL COLORES BECAP").
-- **Precios del Studio 3D: `studio/precios.js`.** Tipo de entrega (normal 15 días sin costo, urgente 5 días +$60 por pedido). Precio de la gorra lisa por modelo, texto por zona y logo por técnica (Bordado 3D, Bordado 2D, Parche, DTF). Se edita solo el número; no hay que reconstruir `index.html`.
+- **Precios del Studio 3D: `studio/precios.js`.** Tipo de entrega (normal 15 días sin costo, urgente 5 días +$60 por pedido). Precio de la gorra lisa por modelo, "¿Qué quieres poner?" por gorra (texto o logo) y digitalizado fijo por pedido según la técnica (Bordado 3D, Bordado 2D, Parche, DTF). Se edita solo el número; no hay que reconstruir `index.html`.
 - **Cotización del Studio 3D:** al enviar por WhatsApp, la orden en PDF y los logos originales se suben a `becap-cotizaciones/` (junto a `public_html`, fuera de GitHub) con `panel/api/studio.php`; el mensaje lleva sus enlaces (`panel/api/archivo.php`) y queda una cotización con sus archivos en el panel.
 - Colocación real en el Studio: bordado frontal a 2.5 cm de la visera y nombres laterales (izquierdo y derecho) a 1.5 cm del borde inferior (constantes al inicio de la sección "bordados" en `_fuente/studio.js`).
 - Categorías de la tienda: Gorras (Originales, Diseñador, Vintage & Flex, Bucket), Ropa, Personalizado, Paquetes mayoreo, Accesorios y Limpieza. Se asignan desde el panel (Productos → Categoría).

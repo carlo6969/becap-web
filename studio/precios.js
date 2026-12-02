@@ -23,20 +23,21 @@ window.BECAP_PRECIOS = {
     'deslavado-2': 200    // Deslavado 2 tonos
   },
 
-  // Texto (nombre o frase) en cualquier zona: frente, laterales o atrás.
-  texto: {
-    bordado3d: 38,
-    bordado2d: 38,
-    parche:    38,
-    dtf:       38
+  // ¿Qué quieres poner? Precio POR GORRA de cada zona con diseño (se multiplica por las piezas).
+  poner: {
+    texto: 38,   // texto (nombre o frase)
+    logo:  40    // logo (imagen que sube el cliente)
   },
 
-  // Logo (imagen que sube el cliente) en cualquier zona, según la técnica.
-  logo: {
+  // Digitalizado según la técnica. Cargo FIJO: se cobra una sola vez por pedido,
+  // por cada zona con diseño (no se multiplica por las piezas).
+  digitalizado: {
     bordado3d: 205,
     bordado2d: 185,
     parche:    205,
     dtf:       40
-  }
+  },
+  // true = también se cobra digitalizado cuando la zona lleva solo texto; false = solo en logos.
+  digitalizadoEnTexto: true
 
 };
