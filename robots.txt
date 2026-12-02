@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /panel/
+Disallow: /_fuente/
+
+Sitemap: https://becap.com.mx/sitemap.xml
