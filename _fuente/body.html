@@ -61,28 +61,41 @@
 </header>
 
 <main>
-<section class="hero" id="inicio">
-  <div class="wrap hero-grid">
-    <div>
-      <span class="eyebrow">Gorras · Streetwear · Accesorios — Pachuca, Hgo.</span>
-      <h1 class="display" style="margin-top:18px">Tu estilo.<br><em>Tu identidad.</em></h1>
-      <p class="lead">Gorras originales, de diseñador y vintage, más ropa y accesorios para armar tu fit completo. Pruébatelas en nuestra tienda de Pachuca o pídelas con envío a todo México.</p>
-      <div class="ctas">
-        <a href="#tienda" class="btn btn-ink">Comprar ahora <svg class="ic"><use href="#i-arrow"/></svg></a>
-        <a href="#studio" class="btn btn-ghost"><svg class="ic"><use href="#i-cube"/></svg> Diseña tu gorra en 3D</a>
-      </div>
-      <div class="trust">
-        <div><b>4.9 <span class="stars">★</span></b><span>51 opiniones en Google</span></div>
-        <div><b>+80</b><span>modelos en catálogo</span></div>
-        <div><b>$1,000</b><span>envío gratis desde</span></div>
-      </div>
+<section class="hero hc" id="inicio" aria-roledescription="carrusel" aria-label="Secciones de Be Cap">
+  <h1 class="sr">Be Cap · Gorras, streetwear y accesorios en Pachuca</h1>
+  <div class="wrap">
+    <div class="hc-track" id="hcTrack">
+      <a class="hc-s ink" href="#tienda" id="hc-0" aria-roledescription="slide" aria-label="1 de 6: Tienda">
+        <div class="hc-tx"><span class="hc-n">01 / 06</span><h2 class="display">Tienda</h2><p>Gorras originales, de diseñador y vintage, ropa y accesorios. Envío a todo México, gratis desde $1,000.</p><span class="btn btn-y">Ir a la tienda <svg class="ic"><use href="#i-arrow"/></svg></span></div>
+        <div class="hc-im"><img src="img/hero.webp" alt="Muro de gorras New Era en Be Cap" fetchpriority="high"></div>
+      </a>
+      <a class="hc-s y" href="#vendidos" id="hc-1" aria-roledescription="slide" aria-label="2 de 6: Lo más vendido">
+        <div class="hc-tx"><span class="hc-n">02 / 06</span><h2 class="display">Lo más vendido</h2><p>Las favoritas de la comunidad Be Cap. Las que más se llevan en tienda y en línea.</p><span class="btn btn-ink">Ver las favoritas <svg class="ic"><use href="#i-arrow"/></svg></span></div>
+        <div class="hc-im hc-col" id="hcBest"></div>
+      </a>
+      <a class="hc-s ink" href="#studio" id="hc-2" aria-roledescription="slide" aria-label="3 de 6: Be Cap Studio 3D">
+        <div class="hc-tx"><span class="hc-n">03 / 06</span><h2 class="display">Be Cap Studio <em>3D</em></h2><p>Diseña tu gorra con tu texto o logo, mírala en 3D y cotízala por WhatsApp.</p><span class="btn btn-y">Diseñar mi gorra <svg class="ic"><use href="#i-arrow"/></svg></span></div>
+        <div class="hc-im light"><img src="img/personalizado.webp" alt="Gorra negra personalizada con bordado Be Cap" loading="lazy"></div>
+      </a>
+      <a class="hc-s cr" href="#servicios" id="hc-3" aria-roledescription="slide" aria-label="4 de 6: Servicios">
+        <div class="hc-tx"><span class="hc-n">04 / 06</span><h2 class="display">Servicios</h2><p>Envíos a todo México, aparta y pruébatela en tienda, gorras custom y kit de limpieza.</p><span class="btn btn-ink">Ver servicios <svg class="ic"><use href="#i-arrow"/></svg></span></div>
+        <div class="hc-im"><img src="img/equipo.webp" alt="Equipo de Be Cap en la tienda" loading="lazy"></div>
+      </a>
+      <a class="hc-s y" href="#visitanos" id="hc-4" aria-roledescription="slide" aria-label="5 de 6: Visítanos">
+        <div class="hc-tx"><span class="hc-n">05 / 06</span><h2 class="display">Visítanos</h2><p>Av. Revolución 503, Local B, Col. Periodistas, Pachuca. Ven a probarte tu gorra.</p><div class="open-pill" id="openPill"><span class="dot"></span><span>Tienda abierta</span></div><span class="btn btn-ink">Ver ubicación y horario <svg class="ic"><use href="#i-arrow"/></svg></span></div>
+        <div class="hc-im"><img src="img/fachada.webp" alt="Fachada de la tienda Be Cap en Av. Revolución 503, Pachuca" loading="lazy"></div>
+      </a>
+      <a class="hc-s ink" href="#opiniones" id="hc-5" aria-roledescription="slide" aria-label="6 de 6: Opiniones">
+        <div class="hc-tx"><span class="hc-n">06 / 06</span><h2 class="display">Opiniones</h2><p><b class="hc-st">4.9 ★★★★★</b> Basado en 51 opiniones en Google. Lee lo que dicen nuestros clientes.</p><span class="btn btn-y">Leer opiniones <svg class="ic"><use href="#i-arrow"/></svg></span></div>
+        <div class="hc-im"><img src="img/ilustracion.webp" alt="Ilustración de la tienda Be Cap" loading="lazy"></div>
+      </a>
     </div>
-    <div class="hero-art">
-      <div class="hero-img"><img src="img/fachada.webp" alt="Fachada de la tienda Be Cap en Av. Revolución 503, Pachuca" fetchpriority="high"></div>
-      <div class="open-pill" id="openPill"><span class="dot"></span><span>Tienda abierta</span></div>
-      <svg class="sticker" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="circ" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0"/></defs><circle cx="100" cy="100" r="98" fill="#ffd24a" stroke="#0f0e0c" stroke-width="3"/><text font-family="Archivo" font-weight="900" font-size="21" letter-spacing="4" fill="#0f0e0c"><textPath href="#circ">BE CAP · PACHUCA · ENVÍOS MX · </textPath></text></svg>
-      <div class="sticker-in"><img src="img/mascota.webp" alt=""></div>
-      <div class="float-card" id="heroCard"></div>
+    <div class="hc-nav">
+      <button class="hc-ar" id="hcPrev" aria-label="Anterior"><svg class="ic"><use href="#i-left"/></svg></button>
+      <div class="hc-tabs" id="hcTabs" role="tablist">
+        <button role="tab" data-i="0">Tienda</button><button role="tab" data-i="1">Lo más vendido</button><button role="tab" data-i="2">Studio 3D</button><button role="tab" data-i="3">Servicios</button><button role="tab" data-i="4">Visítanos</button><button role="tab" data-i="5">Opiniones</button>
+      </div>
+      <button class="hc-ar" id="hcNext" aria-label="Siguiente"><svg class="ic"><use href="#i-right"/></svg></button>
     </div>
   </div>
 </section>
