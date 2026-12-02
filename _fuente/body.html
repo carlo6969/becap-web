@@ -238,7 +238,7 @@
           </div>
           <div class="st-step" data-s="3">
             <p class="st-l">¿Cuántas piezas?</p>
-            <div class="qtys" id="qtys"><button class="on" data-q="1">1</button><button data-q="6">6</button><button data-q="12">12</button><button data-q="24">24</button><button data-q="50+">50+</button></div>
+            <div class="qtys" id="qtys"><button type="button" data-d="-1" aria-label="Una pieza menos">−</button><input type="number" id="qtyIn" inputmode="numeric" min="1" max="5000" step="1" value="1" aria-label="Número de piezas"><button type="button" data-d="1" aria-label="Una pieza más">+</button></div><p class="qhint">Escribe la cantidad que necesites, de 1 en adelante.</p>
             <p class="st-l">Tu cotización</p>
             <div class="quote" id="quote"></div>
             <div class="field"><label for="qName">Tu nombre</label><input type="text" id="qName" placeholder="Nombre y apellido"></div>

@@ -161,4 +161,15 @@ CREATE TABLE IF NOT EXISTS movimientos (
   INDEX (inventario_id), INDEX (venta_id), INDEX (creado)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS cotizacion_archivos (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  cotizacion_id INT NOT NULL,
+  tipo ENUM('pdf','logo') NOT NULL,
+  zona VARCHAR(40) NULL,
+  nombre VARCHAR(190) NULL,
+  archivo VARCHAR(80) NOT NULL,
+  creado DATETIME NOT NULL,
+  INDEX (cotizacion_id), UNIQUE (archivo)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 INSERT IGNORE INTO ajustes (clave, valor) VALUES ('schema', '0')

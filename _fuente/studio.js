@@ -421,10 +421,13 @@ $('#dY').oninput = e => { D().y = +e.target.value; drawDecal(zone); };
 $('#threadSw').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if(b){ D().color = b.dataset.th; redraw(); } });
 $('#threadSw').addEventListener('input', e => { if(e.target.matches('[data-th-custom]')){ D().color = e.target.value; drawDecal(zone); } });
 $('#patchSw').addEventListener('click', e => { const b = e.target.closest('[data-pa]'); if(b){ D().patch = b.dataset.pa; redraw(); } });
-$('#dFile').onchange = e => { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const d = D(); d.img = cleanLogo(im); d.imgName = f.name.length>28 ? f.name.slice(0,26)+'…' : f.name; redraw(); }; im.src = r.result; }; r.readAsDataURL(f); };
+$('#dFile').onchange = e => { const f = e.target.files[0]; if(!f) return; if(f.size > 12*1024*1024){ alert('Tu logo pesa más de 12 MB. Prueba con una versión más ligera (PNG o JPG).'); e.target.value = ''; return; } D().file = f; const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const d = D(); d.img = cleanLogo(im); d.imgName = f.name.length>28 ? f.name.slice(0,26)+'…' : f.name; redraw(); }; im.src = r.result; }; r.readAsDataURL(f); };
 
 // cotización
-$('#qtys').onclick = e => { const b = e.target.closest('[data-q]'); if(!b) return; S.qty = b.dataset.q; $$('#qtys button').forEach(x => x.classList.toggle('on', x===b)); renderSpec(); };
+const clampQty = v => Math.max(1, Math.min(5000, parseInt(v, 10) || 1));
+$('#qtys').onclick = e => { const b = e.target.closest('[data-d]'); if(!b) return; S.qty = String(clampQty(qtyN() + +b.dataset.d)); $('#qtyIn').value = S.qty; renderSpec(); };
+$('#qtyIn').oninput = e => { S.qty = String(clampQty(e.target.value)); renderSpec(); };
+$('#qtyIn').onblur = e => { e.target.value = S.qty; };
 $('#qDate').min = new Date().toISOString().slice(0,10);
 const cm = n => (Math.round(n*10)/10).toString().replace(/\.0$/, '');
 function placeText(z){ const i = S.decals[z]._info; if(!i) return ''; return i.gap != null ? (z==='front' ? `a ${cm(i.gap)} cm de la visera` : `a ${cm(i.gap)} cm del borde inferior`) : 'arriba del ajustador'; }
@@ -473,8 +476,8 @@ function shot(v){
   return o.toDataURL('image/jpeg', 0.9);
 }
 function folio(){ const d = new Date(), p = n => String(n).padStart(2, '0'); return `BC-${String(d.getFullYear()).slice(2)}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; }
-function makePDF(){
-  const { jsPDF } = window.jspdf, doc = new jsPDF({unit:'mm', format:'letter'}), q = quote(), F = folio();
+function makePDF(F = folio()){
+  const { jsPDF } = window.jspdf, doc = new jsPDF({unit:'mm', format:'letter'}), q = quote();
   const W = 215.9, M = 14; let y = M;
   const txt = (s, x, yy, o={}) => { doc.setFont('helvetica', o.b ? 'bold' : 'normal'); doc.setFontSize(o.s || 10); doc.setTextColor(...(o.c || [20,20,20])); doc.text(String(s), x, yy, o.a ? {align:o.a} : undefined); };
   doc.setFillColor(255, 210, 74); doc.rect(0, 0, W, 26, 'F');
@@ -514,29 +517,56 @@ function makePDF(){
   if(notes){ txt('Comentarios del cliente', M, y, {b:1, s:10}); y += 5; const l = doc.splitTextToSize(notes, W - 2*M); doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.text(l, M, y); y += l.length*4.4 + 3; }
   txt(`${q.base ? '' : 'Total sin el precio de la gorra. '}Precio estimado generado por Be Cap Studio; Be Cap confirma la cotización final por WhatsApp.`, M, 268, {s:8, c:[110,110,110]});
   txt('Be Cap · Av. Revolución 503, Pachuca, Hgo. · WhatsApp 771 288 4753', M, 273, {s:8, c:[110,110,110]});
-  doc.save(`orden-becap-${F}.pdf`);
+  return {doc, F};
 }
 async function downloadPDF(){
   const b = $('#qPdf'); b.disabled = true; const old = b.innerHTML; b.textContent = 'Generando PDF…';
-  try { await loadPDF(); makePDF(); } catch(e){ console.error(e); alert('No se pudo generar el PDF. Revisa tu conexión e inténtalo de nuevo.'); }
+  try { await loadPDF(); const {doc, F} = makePDF(); doc.save(`orden-becap-${F}.pdf`); } catch(e){ console.error(e); alert('No se pudo generar el PDF. Revisa tu conexión e inténtalo de nuevo.'); }
   b.disabled = false; b.innerHTML = old;
 }
 $('#qPdf').onclick = downloadPDF;
-function sendQuote(){
+// Sube la orden en PDF y los logos originales al panel de Be Cap; regresa los enlaces para el mensaje
+async function uploadQuote(F, nm, q, resumen){
+  const fd = new FormData();
+  fd.append('nombre', nm); fd.append('folio', F); fd.append('piezas', String(q.n)); fd.append('unitario', String(q.unit)); fd.append('resumen', resumen);
+  try { await loadPDF(); const {doc} = makePDF(F); const blob = doc.output('blob'); fd.append('pdf', blob, `orden-becap-${F}.pdf`); } catch(e){ console.error(e); }
+  Object.keys(ZONES).forEach(z => { const d = S.decals[z]; if(hasContent(d) && d.mode==='logo' && d.file) fd.append('logo_' + z, d.file, d.file.name); });
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 45000);
+  try {
+    const r = await fetch('panel/api/studio.php', {method:'POST', body:fd, signal:ctl.signal});
+    const j = await r.json(); return j && j.ok ? j : null;
+  } catch(e){ console.error(e); return null; } finally { clearTimeout(to); }
+}
+let sending = false;
+async function sendQuote(){
   const nm = $('#qName').value.trim(); if(!nm){ $('#qName').focus(); $('#qName').style.borderColor = '#ff6b5b'; return; }
-  const q = quote();
+  if(sending) return; sending = true;
+  // la ventana se abre ya (al tocar el botón) para que el navegador no la bloquee; WhatsApp carga cuando terminan de subirse los archivos
+  const w = window.open('', '_blank');
+  if(w){ try { w.opener = null; w.document.write('<title>Be Cap</title><body style="font:600 17px system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0;background:#ffd24a;color:#0f0e0c;text-align:center;padding:20px">Preparando tu diseño para WhatsApp…</body>'); } catch(e){} }
+  const btn = $('#stNext'), old = btn.innerHTML; btn.disabled = true; btn.textContent = 'Enviando tu diseño…';
+  const q = quote(), F = folio();
   const precio = [
     ...q.zones.map(x => `${ZL[x.z]}: +${money(x.p)}`),
     `Gorra: ${q.base ? money(q.base) + ' c/u' : 'por confirmar'}`,
     `${q.base ? 'Precio por gorra' : 'Personalización por gorra'}: ${money(q.unit)}`,
     `Total estimado (${S.qty} pz): ${S.qty.endsWith('+') ? 'desde ' : ''}${money(q.total)}${q.base ? '' : ' + gorra'}`,
   ];
-  const msg = `¡Hola Be Cap! 🧢 Diseñé esta gorra en Be Cap Studio y quiero cotizarla:\n\n${specText().map(l=>'• '+l).join('\n')}\n• Piezas: ${S.qty}\n• Uso: ${$('#qUse').value}${$('#qDate').value?'\n• Para: '+$('#qDate').value:''}${$('#qNotes').value.trim()?'\n• Notas: '+$('#qNotes').value.trim():''}\n\n💲 Cotización estimada:\n${precio.map(l=>'• '+l).join('\n')}\n\nNombre: ${nm}\n(Te adjunto mi orden de producción en PDF)`;
-  if(window.jspdf){ try { makePDF(); } catch(e){ console.error(e); } }
-  window.open(`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+  const detalle = `${specText().map(l=>'• '+l).join('\n')}\n• Piezas: ${S.qty}\n• Uso: ${$('#qUse').value}${$('#qDate').value?'\n• Para: '+$('#qDate').value:''}${$('#qNotes').value.trim()?'\n• Notas: '+$('#qNotes').value.trim():''}`;
+  const up = await uploadQuote(F, nm, q, `${detalle}\n\nCotización estimada:\n${precio.map(l=>'• '+l).join('\n')}`);
+  let files = '';
+  if(up){
+    files = `\n\n📎 Archivos de mi diseño (folio ${F}):`;
+    if(up.pdf) files += `\n📄 Orden de producción (PDF): ${up.pdf}`;
+    up.logos.forEach(l => { files += `\n🎨 Mi logo · ${l.zona}: ${l.url}`; });
+  } else files = `\n\n(Te adjunto mi orden de producción en PDF, folio ${F})`;
+  const msg = `¡Hola Be Cap! 🧢 Diseñé esta gorra en Be Cap Studio y quiero cotizarla:\n\n${detalle}\n\n💲 Cotización estimada:\n${precio.map(l=>'• '+l).join('\n')}${files}\n\nNombre: ${nm}`;
+  const url = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
+  if(w && !w.closed) w.location.href = url; else location.href = url;
+  btn.disabled = false; btn.innerHTML = old; sending = false;
 }
 function updateSummary(){ const t = T(), q = quote(); $('#stSum').innerHTML = [`${t.name} · ${t.sub}`, CUR().n, q.extra ? `Personalización +${money(q.extra)}` : 'Strapback'].map(x=>`<span>${esc(x)}</span>`).join(''); }
-function syncUI(){ tiposUI(); colorUI(); decalUI(); $$('#qtys button').forEach(x => x.classList.toggle('on', x.dataset.q===S.qty)); }
+function syncUI(){ tiposUI(); colorUI(); decalUI(); $('#qtyIn').value = qtyN(); }
 
 /* ---------------- arranque ---------------- */
 (async () => {

@@ -4,8 +4,8 @@ declare(strict_types=1);
 date_default_timezone_set('America/Mexico_City');
 mb_internal_encoding('UTF-8');
 
-const PANEL_VERSION = '1.2';
-const SCHEMA_VERSION = 3;
+const PANEL_VERSION = '1.3';
+const SCHEMA_VERSION = 4;
 
 /* ---------- configuración (fuera del repositorio) ---------- */
 function config(): array {
@@ -207,6 +207,22 @@ function dir_fotos(): string {
     if (is_dir($d) || @mkdir($d, 0755, true)) return $d;
   }
   return __DIR__ . '/../../subidas/productos';
+}
+// Archivos que manda el cliente desde Be Cap Studio 3D (orden en PDF y logos originales). También fuera de la carpeta pública.
+function dir_cotizaciones(): string {
+  $c = config();
+  if (!empty($c['dir_cotizaciones'])) return rtrim($c['dir_cotizaciones'], '/');
+  if (!empty($_SERVER['DOCUMENT_ROOT'])) {
+    $d = dirname($_SERVER['DOCUMENT_ROOT']) . '/becap-cotizaciones';
+    if (is_dir($d) || @mkdir($d, 0755, true)) return $d;
+  }
+  $d = __DIR__ . '/../../subidas/cotizaciones';
+  if (!is_dir($d)) @mkdir($d, 0755, true);
+  if (!is_file($d . '/.htaccess')) @file_put_contents($d . '/.htaccess', "Require all denied\nDeny from all\n");
+  return $d;
+}
+function url_archivo(string $archivo): string {
+  return (es_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'becap.com.mx') . '/panel/api/archivo.php?f=' . rawurlencode($archivo);
 }
 function img_panel(string $src): string { return preg_match('~^https?://~', $src) ? $src : '../' . ltrim($src, '/'); }
 
