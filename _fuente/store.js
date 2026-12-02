@@ -68,10 +68,6 @@ function card(p){
 }
 
 /* ---------- hero card, cats, best, mega ---------- */
-const heroP = vis(69);
-$('#heroCard').innerHTML = `<img src="${img(heroP)}" alt=""><div><small>Destacado · New Era</small><h4>${esc(heroP.t)}</h4><b>${money(heroP.p)}</b></div><span class="plus"><svg class="ic"><use href="#i-plus"/></svg></span>`;
-$('#heroCard').onclick = () => openProduct(heroP.id);
-
 $('#cats').innerHTML = CATS.map(c => { const n = nCat(c.k); return `<button class="cat" data-cat="${c.k}"><img src="${c.src || img(vis(c.img))}" alt="" loading="lazy"><span class="arr"><svg class="ic" style="width:16px"><use href="#i-arrow"/></svg></span><div><h3>${c.t}</h3><small>${n ? n + (n===1 ? ' producto · ' : ' productos · ') : ''}${c.s}</small></div></button>`; }).join('');
 
 const best = P.filter(p => p.bs).sort((a,b)=>b.a-a.a).concat([69,74,65,30].map(vis)).filter((p,i,a) => a.indexOf(p)===i);
@@ -79,6 +75,32 @@ $('#bestScroller').innerHTML = best.map(card).join('');
 const sc = $('#bestScroller');
 $('#bsPrev').onclick = () => sc.scrollBy({left: -sc.clientWidth*.8, behavior:'smooth'});
 $('#bsNext').onclick = () => sc.scrollBy({left: sc.clientWidth*.8, behavior:'smooth'});
+
+/* ---------- carrusel de inicio ---------- */
+(() => {
+  const tr = $('#hcTrack'); if(!tr) return;
+  const hb = $('#hcBest'); if(hb) hb.innerHTML = best.slice(0,3).map((p,i) => `<img src="${img(p)}" alt="${esc(p.t)}" ${i?'loading="lazy"':''}>`).join('');
+  const hc = $('#inicio'), slides = [...tr.children], tabs = [...$('#hcTabs').children], D = 6000;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cur = 0, timer, hold = false, seen = true;
+  const mark = i => { cur = i; tabs.forEach((t,k) => { t.classList.toggle('on', k===i); t.setAttribute('aria-selected', k===i); }); const t = tabs[i]; t.parentNode.scrollTo({left: t.offsetLeft - t.parentNode.clientWidth/2 + t.clientWidth/2, behavior: 'smooth'}); };
+  const go = i => { i = (i + slides.length) % slides.length; tr.scrollTo({left: slides[i].offsetLeft - tr.offsetLeft, behavior: still ? 'auto' : 'smooth'}); mark(i); plan(); };
+  const plan = () => { clearTimeout(timer); hc.classList.toggle('paused', hold || !seen || still); if(!hold && seen && !still){ const t = tabs[cur]; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); timer = setTimeout(() => go(cur + 1), D); } };
+  let st; tr.addEventListener('scroll', () => { clearTimeout(st); st = setTimeout(() => { const i = Math.round(tr.scrollLeft / tr.clientWidth); if(i !== cur){ mark(i); plan(); } }, 90); }, {passive:true});
+  tabs.forEach((t,i) => t.onclick = () => go(i));
+  $('#hcPrev').onclick = () => go(cur - 1);
+  $('#hcNext').onclick = () => go(cur + 1);
+  hc.addEventListener('mouseenter', () => { hold = true; plan(); });
+  hc.addEventListener('mouseleave', () => { hold = false; plan(); });
+  hc.addEventListener('focusin', () => { hold = true; plan(); });
+  hc.addEventListener('focusout', () => { hold = false; plan(); });
+  tr.addEventListener('touchstart', () => { clearTimeout(timer); }, {passive:true});
+  tr.addEventListener('touchend', () => plan(), {passive:true});
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting && !document.hidden; plan(); }, {threshold:.35}).observe(hc);
+  document.addEventListener('visibilitychange', () => { seen = !document.hidden; plan(); });
+  hc.style.setProperty('--hcd', D + 'ms');
+  mark(0); plan();
+})();
 
 $('#megaCats').innerHTML = `<li><button data-cat="all">Ver todo <small>${P.length}</small></button></li>` + CATS.map(c => `<li><button data-cat="${c.k}">${c.t} <small>${nCat(c.k) || ''}</small></button></li>`).join('');
 $('#megaBrands').innerHTML = BRANDS.filter(b=>b!=='Be Cap Selección').slice(0,8).map(b => `<li><button data-brand="${esc(b)}">${esc(b)} <small>${P.filter(p=>p.b===b).length}</small></button></li>`).join('');
