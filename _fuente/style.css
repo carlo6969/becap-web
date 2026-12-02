@@ -674,3 +674,5 @@ footer a:hover,footer ul button:hover{color:var(--yellow)}
 }
 
 .st-ls{text-transform:none;letter-spacing:0;font-weight:600;opacity:.75;margin-left:6px}
+.opt .tpr{font-family:var(--display);font-weight:850;font-size:20px;color:#fff;margin-top:6px;line-height:1}
+.opt .tpr small{font-family:var(--body);font-size:12px;font-weight:600;color:#9c9587}

@@ -361,7 +361,7 @@ function tiposUI(){
   $('#oTipo').innerHTML = TIPOS.map((t, i) => {
     const s = t.colors[t.id.endsWith('2') ? 0 : Math.min(5, t.colors.length-1)];
     const bp = +(PRE.gorra || {})[t.id] || 0;
-    return `<button class="opt ${i===S.tipo?'on':''}" data-tipo="${i}"><span class="tsw"><i style="background:${swBg(s)}"></i><b>${esc(t.name)} · ${esc(t.sub)}</b></span><small>${esc(t.desc)}</small><span class="cnt">${t.colors.length} colores${bp ? ' · ' + money(bp) : ''}</span></button>`;
+    return `<button class="opt ${i===S.tipo?'on':''}" data-tipo="${i}"><span class="tsw"><i style="background:${swBg(s)}"></i><b>${esc(t.name)} · ${esc(t.sub)}</b></span><small>${esc(t.desc)}</small><span class="cnt">${t.colors.length} colores</span><span class="tpr">${bp ? money(bp) + ' <small>por gorra</small>' : 'Precio por confirmar'}</span></button>`;
   }).join('');
 }
 $('#oTipo').onclick = e => { const b = e.target.closest('[data-tipo]'); if(!b) return; S.tipo = +b.dataset.tipo; S.color = 0; tiposUI(); colorUI(); recolor(); };
