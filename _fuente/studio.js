@@ -26,7 +26,7 @@ function defaults(){
     tipo: 0, color: NEGRO,
     // solo el frente trae diseño de inicio; las demás zonas se activan cuando el cliente las elige (cada una suma a la cotización)
     decals:{front:defDecal({t1:'BE CAP', size:90}), left:defDecal({mode:'none', t1:'JUAN', size:75, tech:'flat', color:'#f3f1ec', font:'Yellowtail'}), right:defDecal({mode:'none', t1:'PACHUCA', size:75, tech:'flat', color:'#f3f1ec'}), back:defDecal({mode:'none', t1:'771', size:65, tech:'flat', color:'#f3f1ec'})},
-    qty:'1'
+    qty:'1', entrega:'normal'
   };
 }
 let S = defaults();
@@ -309,18 +309,24 @@ $('#stReset').onclick = () => { S = defaults(); zone = 'front'; for(const z in Z
 let hinted = false; canvas.addEventListener('pointerdown', () => { if(!hinted){ hinted = true; $('#stHint').style.opacity = 0; } controls.autoRotate=false; $('#stRot').classList.remove('on'); });
 
 /* ---------------- precios (studio/precios.js) ---------------- */
-const PRE = Object.assign({ gorra:{}, texto:{bordado3d:38, bordado2d:38, parche:38, dtf:38}, logo:{bordado3d:205, bordado2d:185, parche:205, dtf:40} }, window.BECAP_PRECIOS || {});
+const PRE = Object.assign({ entrega:{normalDias:15, urgenteDias:5, urgente:60, urgentePor:'pedido'}, gorra:{}, texto:{bordado3d:38, bordado2d:38, parche:38, dtf:38}, logo:{bordado3d:205, bordado2d:185, parche:205, dtf:40} }, window.BECAP_PRECIOS || {});
 const TK = {puff:'bordado3d', flat:'bordado2d', patch:'parche', dtf:'dtf'};
 const priceOf = (mode, tech) => { const t = mode==='text' ? PRE.texto : PRE.logo; return Math.max(0, +(typeof t === 'number' ? t : (t && t[TK[tech]])) || 0); };
 const zonePrice = z => { const d = S.decals[z]; return hasContent(d) ? priceOf(d.mode, d.tech) : 0; };
 const basePrice = () => Math.max(0, +(PRE.gorra || {})[T().id] || 0);
 const money = n => '$' + Math.round(n).toLocaleString('es-MX');
 const qtyN = () => parseInt(S.qty, 10) || 1;
+// entrega: normal sin costo o urgente con cargo (por pedido o por gorra, según studio/precios.js)
+const ENT = () => Object.assign({normalDias:15, urgenteDias:5, urgente:60, urgentePor:'pedido'}, PRE.entrega || {});
+const porGorra = () => ENT().urgentePor === 'gorra';
+const entregaTxt = () => S.entrega === 'urgente' ? `Urgente · lista ${ENT().urgenteDias} días después de confirmar el pedido` : `Normal · lista ${ENT().normalDias} días después de confirmar el pedido`;
 function quote(){
   const zones = Object.keys(ZONES).filter(z => hasContent(S.decals[z])).map(z => ({z, p:zonePrice(z)}));
   const extra = zones.reduce((s, x) => s + x.p, 0), base = basePrice(), unit = base + extra, n = qtyN();
-  return {zones, extra, base, unit, n, total: unit*n};
+  const urgU = S.entrega === 'urgente' ? Math.max(0, +ENT().urgente || 0) : 0, urg = porGorra() ? urgU * n : urgU;
+  return {zones, extra, base, unit, n, urgU, urg, total: unit*n + urg};
 }
+const urgLabel = q => `Entrega urgente${porGorra() ? ` (${money(q.urgU)} c/u)` : ''}`;
 
 /* ---------------- UI ---------------- */
 let step = 0;
@@ -428,6 +434,8 @@ const clampQty = v => Math.max(1, Math.min(5000, parseInt(v, 10) || 1));
 $('#qtys').onclick = e => { const b = e.target.closest('[data-d]'); if(!b) return; S.qty = String(clampQty(qtyN() + +b.dataset.d)); $('#qtyIn').value = S.qty; renderSpec(); };
 $('#qtyIn').oninput = e => { S.qty = String(clampQty(e.target.value)); renderSpec(); };
 $('#qtyIn').onblur = e => { e.target.value = S.qty; };
+function entregaUI(){ const E = ENT(); $$('#qDel .opt').forEach(x => x.classList.toggle('on', x.dataset.e === S.entrega)); $('#qDelN').textContent = `Lista ${E.normalDias} días después de confirmar tu pedido`; $('#qDelU').textContent = `Lista ${E.urgenteDias} días después de confirmar tu pedido`; $('#qDelP').textContent = `+${money(+E.urgente || 0)}${porGorra() ? ' por gorra' : ' por pedido'}`; }
+$('#qDel').onclick = e => { const b = e.target.closest('[data-e]'); if(!b) return; S.entrega = b.dataset.e; entregaUI(); renderSpec(); };
 $('#qDate').min = new Date().toISOString().slice(0,10);
 const cm = n => (Math.round(n*10)/10).toString().replace(/\.0$/, '');
 function placeText(z){ const i = S.decals[z]._info; if(!i) return ''; return i.gap != null ? (z==='front' ? `a ${cm(i.gap)} cm de la visera` : `a ${cm(i.gap)} cm del borde inferior`) : 'arriba del ajustador'; }
@@ -448,11 +456,12 @@ function specText(){
 }
 function renderSpec(){
   const q = quote();
-  $('#spec').innerHTML = specText().map(l => { const [a, ...b] = l.split(': '); return `<b>${esc(a)}:</b> ${esc(b.join(': '))}`; }).join('<br>') + `<br><b>Piezas:</b> ${esc(S.qty)}`;
+  $('#spec').innerHTML = specText().map(l => { const [a, ...b] = l.split(': '); return `<b>${esc(a)}:</b> ${esc(b.join(': '))}`; }).join('<br>') + `<br><b>Piezas:</b> ${esc(S.qty)}<br><b>Entrega:</b> ${esc(entregaTxt())}`;
   const rows = [[`Gorra ${T().name} ${T().sub}`, q.base ? money(q.base) : 'por confirmar']]
     .concat(q.zones.map(x => [`${ZL[x.z]} · ${S.decals[x.z].mode==='text' ? 'Texto' : 'Logo'} · ${TECH[S.decals[x.z].tech]}`, '+' + money(x.p)]));
   $('#quote').innerHTML = rows.map(r => `<div class="qr"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')
     + `<div class="qr sub"><span>${q.base ? 'Precio por gorra' : 'Personalización por gorra'}</span><b>${money(q.unit)}</b></div>`
+    + (q.urg ? `<div class="qr"><span>${esc(urgLabel(q))}</span><b>+${money(q.urg)}</b></div>` : '')
     + `<div class="qr tot"><span>Total estimado · ${S.qty} pieza${q.n===1 ? '' : 's'}</span><b>${S.qty.endsWith('+') ? 'desde ' : ''}${money(q.total)}</b></div>`
     + `<p class="qnote">${q.base ? '' : 'Más el precio de la gorra, que te confirmamos por WhatsApp. '}Precio estimado; Be Cap confirma la cotización final.</p>`;
 }
@@ -485,7 +494,7 @@ function makePDF(F = folio()){
   txt(`Folio ${F}`, W-M, 12, {b:1, s:11, a:'right'}); txt(new Date().toLocaleString('es-MX', {dateStyle:'long', timeStyle:'short'}), W-M, 19.5, {s:9.5, a:'right'});
   y = 34;
   const nm = $('#qName').value.trim() || '—';
-  const info = [['Cliente', nm], ['Piezas', S.qty], ['Uso', $('#qUse').value], ['Para cuándo', $('#qDate').value || 'Sin fecha'], ['Gorra', `${T().name} ${T().sub} · unitalla 58 cm · strapback`], ['Color', CUR().n]];
+  const info = [['Cliente', nm], ['Piezas', S.qty], ['Uso', $('#qUse').value], ['Para cuándo', $('#qDate').value || 'Sin fecha'], ['Entrega', entregaTxt()], ['Gorra', `${T().name} ${T().sub} · unitalla 58 cm · strapback`], ['Color', CUR().n]];
   info.forEach((r, i) => { const x = M + (i % 2) * 96, yy = y + Math.floor(i/2) * 7; txt(r[0] + ':', x, yy, {b:1, s:9.5}); txt(r[1], x + 24, yy, {s:9.5}); });
   y += 24;
   // vistas
@@ -510,6 +519,7 @@ function makePDF(F = folio()){
   row('Gorra', q.base ? money(q.base) + ' c/u' : 'por confirmar');
   row('Personalización', money(q.extra) + ' c/u');
   row(q.base ? 'Precio por gorra' : 'Personalización por gorra', money(q.unit), {b:1});
+  if(q.urg) row(urgLabel(q), '+' + money(q.urg));
   doc.setFillColor(20,20,20); doc.rect(M + 86, y - 4.6, W - 2*M - 86, 9, 'F');
   txt(`Total estimado (${S.qty} pz)`, M + 90, y + 1.4, {b:1, s:11, c:[255,210,74]}); txt((S.qty.endsWith('+') ? 'desde ' : '') + money(q.total), W-M-3, y + 1.4, {b:1, s:11, c:[255,255,255], a:'right'});
   y += 12;
@@ -528,7 +538,7 @@ $('#qPdf').onclick = downloadPDF;
 // Sube la orden en PDF y los logos originales al panel de Be Cap; regresa los enlaces para el mensaje
 async function uploadQuote(F, nm, q, resumen){
   const fd = new FormData();
-  fd.append('nombre', nm); fd.append('folio', F); fd.append('piezas', String(q.n)); fd.append('unitario', String(q.unit)); fd.append('resumen', resumen);
+  fd.append('nombre', nm); fd.append('folio', F); fd.append('piezas', String(q.n)); fd.append('unitario', String(q.unit)); fd.append('urgente', String(q.urg)); fd.append('entrega', S.entrega); fd.append('resumen', resumen);
   try { await loadPDF(); const {doc} = makePDF(F); const blob = doc.output('blob'); fd.append('pdf', blob, `orden-becap-${F}.pdf`); } catch(e){ console.error(e); }
   Object.keys(ZONES).forEach(z => { const d = S.decals[z]; if(hasContent(d) && d.mode==='logo' && d.file) fd.append('logo_' + z, d.file, d.file.name); });
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 45000);
@@ -550,9 +560,10 @@ async function sendQuote(){
     ...q.zones.map(x => `${ZL[x.z]}: +${money(x.p)}`),
     `Gorra: ${q.base ? money(q.base) + ' c/u' : 'por confirmar'}`,
     `${q.base ? 'Precio por gorra' : 'Personalización por gorra'}: ${money(q.unit)}`,
+    ...(q.urg ? [`${urgLabel(q)}: +${money(q.urg)}`] : []),
     `Total estimado (${S.qty} pz): ${S.qty.endsWith('+') ? 'desde ' : ''}${money(q.total)}${q.base ? '' : ' + gorra'}`,
   ];
-  const detalle = `${specText().map(l=>'• '+l).join('\n')}\n• Piezas: ${S.qty}\n• Uso: ${$('#qUse').value}${$('#qDate').value?'\n• Para: '+$('#qDate').value:''}${$('#qNotes').value.trim()?'\n• Notas: '+$('#qNotes').value.trim():''}`;
+  const detalle = `${specText().map(l=>'• '+l).join('\n')}\n• Piezas: ${S.qty}\n• Entrega: ${entregaTxt()}\n• Uso: ${$('#qUse').value}${$('#qDate').value?'\n• Para: '+$('#qDate').value:''}${$('#qNotes').value.trim()?'\n• Notas: '+$('#qNotes').value.trim():''}`;
   const up = await uploadQuote(F, nm, q, `${detalle}\n\nCotización estimada:\n${precio.map(l=>'• '+l).join('\n')}`);
   let files = '';
   if(up){
@@ -566,7 +577,7 @@ async function sendQuote(){
   btn.disabled = false; btn.innerHTML = old; sending = false;
 }
 function updateSummary(){ const t = T(), q = quote(); $('#stSum').innerHTML = [`${t.name} · ${t.sub}`, CUR().n, q.extra ? `Personalización +${money(q.extra)}` : 'Strapback'].map(x=>`<span>${esc(x)}</span>`).join(''); }
-function syncUI(){ tiposUI(); colorUI(); decalUI(); $('#qtyIn').value = qtyN(); }
+function syncUI(){ tiposUI(); colorUI(); decalUI(); $('#qtyIn').value = qtyN(); entregaUI(); }
 
 /* ---------------- arranque ---------------- */
 (async () => {

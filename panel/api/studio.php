@@ -26,6 +26,8 @@ $folio_web = preg_match('/^BC-\d{6}-\d{4}$/', (string)($_POST['folio'] ?? '')) ?
 $resumen = txt($_POST['resumen'] ?? '', 3000);
 $piezas = max(1, min(5000, (int)preg_replace('/\D/', '', (string)($_POST['piezas'] ?? '1'))));
 $unit = max(0.0, min(100000.0, num($_POST['unitario'] ?? 0)));
+$urgente = ($_POST['entrega'] ?? '') === 'urgente';
+$cargo_urg = $urgente ? max(0.0, min(100000.0, num($_POST['urgente'] ?? 0))) : 0.0;
 
 // Revisa cada archivo por su contenido real, no por el nombre que trae
 function revisar(array $f, array $permitidos, int $max): ?string {
@@ -56,7 +58,9 @@ q("INSERT INTO cotizaciones (cliente_id, fecha, vigencia, estado, notas, creado,
   [$cli, date('Y-m-d'), date('Y-m-d', strtotime('+15 days')), mb_substr($notas, 0, 2000), ahora(), ahora()]);
 $id = (int)db()->lastInsertId();
 $desc = txt('Gorra personalizada Be Cap Studio 3D' . ($folio_web ? " · $folio_web" : ''), 200);
-$sub = guardar_partidas('cotizacion', $id, [['producto_web_id' => null, 'inventario_id' => null, 'descripcion' => $desc, 'cantidad' => $piezas, 'precio' => $unit, 'importe' => round($piezas * $unit, 2)]]);
+$partidas = [['producto_web_id' => null, 'inventario_id' => null, 'descripcion' => $desc, 'cantidad' => $piezas, 'precio' => $unit, 'importe' => round($piezas * $unit, 2)]];
+if ($urgente) $partidas[] = ['producto_web_id' => null, 'inventario_id' => null, 'descripcion' => 'Entrega urgente', 'cantidad' => 1, 'precio' => $cargo_urg, 'importe' => $cargo_urg];
+$sub = guardar_partidas('cotizacion', $id, $partidas);
 q('UPDATE cotizaciones SET subtotal=?, total=? WHERE id=?', [$sub, $sub, $id]);
 
 $dir = dir_cotizaciones();

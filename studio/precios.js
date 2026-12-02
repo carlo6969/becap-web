@@ -5,6 +5,15 @@
    ===================================================================== */
 window.BECAP_PRECIOS = {
 
+  // Tipo de entrega de las gorras personalizadas.
+  // urgentePor: 'pedido' = el cargo se cobra una vez por pedido; 'gorra' = se cobra por cada gorra.
+  entrega: {
+    normalDias:  15,        // días después de confirmar el pedido (sin costo)
+    urgenteDias: 5,         // días después de confirmar el pedido
+    urgente:     60,        // cargo extra de la entrega urgente
+    urgentePor:  'pedido'
+  },
+
   // Precio de la gorra lisa (sin personalizar), por modelo.
   // Si lo dejas en 0, la cotización dice "precio de la gorra por confirmar".
   gorra: {
