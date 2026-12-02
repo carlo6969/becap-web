@@ -28,6 +28,8 @@ if ($p === 'cotizacion') {
       q('UPDATE cotizaciones SET estado=?, actualizado=? WHERE id=?', [$_POST['estado'], ahora(), $id]);
       flash('Cotización marcada como ' . mb_strtolower(ESTADOS_COT[$_POST['estado']]) . '.');
     } elseif ($id && $acc === 'eliminar' && es_admin()) {
+      foreach (q('SELECT archivo FROM cotizacion_archivos WHERE cotizacion_id=?', [$id])->fetchAll() as $a) @unlink(dir_cotizaciones() . '/' . basename($a['archivo']));
+      q('DELETE FROM cotizacion_archivos WHERE cotizacion_id=?', [$id]);
       q("DELETE FROM partidas WHERE doc='cotizacion' AND doc_id=?", [$id]);
       q('DELETE FROM cotizaciones WHERE id=?', [$id]);
       flash('Cotización eliminada.');
@@ -71,6 +73,19 @@ if ($p === 'cotizacion') {
       <?php if (!$c['venta_id']): ?><a class="btn" href="<?= url('venta', ['nueva' => 1, 'de_cotizacion' => $id]) ?>">Convertir en venta</a><?php endif; ?>
     </div><?php endif; ?>
   </div>
+  <?php $arch = $c ? q('SELECT * FROM cotizacion_archivos WHERE cotizacion_id=? ORDER BY tipo, id', [$id])->fetchAll() : [];
+  if ($arch): ?>
+  <div class="card">
+    <h3>Archivos del cliente · Be Cap Studio 3D</h3>
+    <p class="muted">Orden de producción y logos tal como los subió el cliente. Descarga el logo para pasarlo al programa de bordado.</p>
+    <div class="acts" style="flex-wrap:wrap;justify-content:flex-start">
+      <?php foreach ($arch as $a): $u = 'api/archivo.php?f=' . rawurlencode($a['archivo']); ?>
+        <?php if ($a['tipo'] === 'pdf'): ?><a class="btn ghost" target="_blank" rel="noopener" href="<?= e($u) ?>">📄 Orden de producción (PDF)</a>
+        <?php else: ?><a class="btn ghost" href="<?= e($u) ?>" download="<?= e($a['nombre']) ?>" style="gap:8px"><img src="<?= e($u) ?>" alt="" style="width:28px;height:28px;object-fit:contain;border-radius:6px;background:#fff">Logo <?= e(mb_strtolower((string)$a['zona'])) ?> · descargar</a><?php endif; ?>
+      <?php endforeach; ?>
+    </div>
+  </div>
+  <?php endif; ?>
   <form method="post" class="stack" id="docForm">
     <?= csrf_field() ?><input type="hidden" name="accion" value="guardar">
     <div class="card">
@@ -99,7 +114,7 @@ $f_q = txt($_GET['q'] ?? '', 60);
 $where = ['1=1']; $par = [];
 if ($f_estado) { $where[] = 'co.estado=?'; $par[] = $f_estado; }
 if ($f_q !== '') { $where[] = '(c.nombre LIKE ? OR co.id=?)'; array_push($par, "%$f_q%", (int)preg_replace('/\D/', '', $f_q)); }
-$rows = q('SELECT co.*, c.nombre cliente FROM cotizaciones co LEFT JOIN clientes c ON c.id=co.cliente_id WHERE ' . implode(' AND ', $where) . ' ORDER BY co.fecha DESC, co.id DESC LIMIT 200', $par)->fetchAll();
+$rows = q('SELECT co.*, c.nombre cliente, (SELECT COUNT(*) FROM cotizacion_archivos a WHERE a.cotizacion_id=co.id) archivos FROM cotizaciones co LEFT JOIN clientes c ON c.id=co.cliente_id WHERE ' . implode(' AND ', $where) . ' ORDER BY co.fecha DESC, co.id DESC LIMIT 200', $par)->fetchAll();
 layout_inicio('Cotizaciones', 'cotizaciones');
 ?>
 <div class="head"><div><h1>Cotizaciones</h1><p class="muted">Para pedidos de mayoreo, gorras personalizadas o equipos.</p></div><div class="acts"><a class="btn" href="<?= url('cotizacion', ['nueva' => 1]) ?>">+ Nueva cotización</a></div></div>
@@ -112,7 +127,7 @@ layout_inicio('Cotizaciones', 'cotizaciones');
 <?php if (!$rows): ?><p class="muted pad">Aún no hay cotizaciones.</p><?php else: ?>
 <table class="tbl click"><thead><tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th>Estado</th><th>Vigencia</th><th class="r">Total</th></tr></thead><tbody>
 <?php foreach ($rows as $c): $vencida = $c['vigencia'] && $c['vigencia'] < date('Y-m-d') && in_array($c['estado'], ['borrador', 'enviada'], true); ?>
-<tr data-href="<?= url('cotizacion', ['id' => $c['id']]) ?>"><td><a href="<?= url('cotizacion', ['id' => $c['id']]) ?>"><b><?= e(folio('COT', $c['id'])) ?></b></a></td><td><?= e(fecha_mx($c['fecha'])) ?></td><td><?= e($c['cliente'] ?: '—') ?></td><td><?= chip($c['estado'], ESTADOS_COT) ?></td><td class="<?= $vencida ? 'red' : 'muted' ?>"><?= e(fecha_mx($c['vigencia'])) ?><?= $vencida ? ' · vencida' : '' ?></td><td class="r"><?= money($c['total']) ?></td></tr>
+<tr data-href="<?= url('cotizacion', ['id' => $c['id']]) ?>"><td><a href="<?= url('cotizacion', ['id' => $c['id']]) ?>"><b><?= e(folio('COT', $c['id'])) ?></b></a></td><td><?= e(fecha_mx($c['fecha'])) ?></td><td><?= e($c['cliente'] ?: '—') ?><?= $c['archivos'] ? ' <span class="muted sm">· Studio 3D 📎</span>' : '' ?></td><td><?= chip($c['estado'], ESTADOS_COT) ?></td><td class="<?= $vencida ? 'red' : 'muted' ?>"><?= e(fecha_mx($c['vigencia'])) ?><?= $vencida ? ' · vencida' : '' ?></td><td class="r"><?= money($c['total']) ?></td></tr>
 <?php endforeach; ?>
 </tbody></table>
 <?php endif; ?>
