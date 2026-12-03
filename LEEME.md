@@ -11,6 +11,8 @@ Sitio estático publicado en Hostinger desde la rama `main`.
 - Colocación real en el Studio: bordado frontal a 2.5 cm de la visera y nombres laterales (izquierdo y derecho) a 1.5 cm del borde inferior (constantes al inicio de la sección "bordados" en `_fuente/studio.js`).
 - Categorías de la tienda: Gorras (Originales, Diseñador, Vintage & Flex, Bucket), Ropa, Personalizado, Paquetes mayoreo, Accesorios y Limpieza. Se asignan desde el panel (Productos → Categoría).
 
+- **Simulador de playeras y sudaderas (`ropa/`):** sección `#ropa` de la web. Colores, tallas, técnicas (DTF activo, bordado listo para activarse) y precios en `ropa/config-ropa.js`; mientras un precio sea `null` se muestra "Precio por definir". Se carga aparte (`ropa/ropa.css`, `ropa/ropa.js`), no hay que reconstruir `index.html`.
+
 ## Panel de control (`panel/`)
 
 Panel del plan Esencial en PHP + MySQL: resumen, ventas y cobros, cotizaciones, agenda y citas, clientes, reportes con descarga a Excel y usuarios (hasta 2). Incluye de regalo el inventario con aviso de faltantes (módulo del plan Negocio): las ventas confirmadas descuentan existencias y las canceladas las regresan.
