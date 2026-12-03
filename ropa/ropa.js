@@ -17,128 +17,65 @@ const lum = h => { const [r,g,b] = hex2rgb(h).map(v => { v/=255; return v<=.0392
 const INK = [['Negro','#151515'],['Blanco','#f7f6f2'],['Amarillo Be Cap','#ffd24a'],['Rojo','#c41f2e'],['Naranja','#e5652a'],['Rosa','#efa6bf'],['Lila','#b6a2d8'],['Celeste','#9bc2e5'],['Azul rey','#2541a6'],['Verde','#2f7a45'],['Dorado','#c9a24a'],['Gris','#8a8c90']];
 const autoInk = bg => lum(bg) < .3 ? '#ffd24a' : '#151515';
 
-/* ---------- geometría de las prendas (unidades del dibujo; U = unidades por cm, talla M) ---------- */
-const U = { playera: 5.55, sudadera: 5.4 };
+/* ---------- prendas a partir de las fotos (plantillas en ropa/img/) ----------
+   Cada plantilla guarda el sombreado de la foto en gris y la silueta en transparencia.
+   El color se aplica aquí, así cualquier color nuevo de config-ropa.js funciona solo.
+   U = pixeles por cm (talla M); RECT = zonas de estampado en pixeles de la plantilla. */
+const BASE = (document.currentScript && document.currentScript.src) ? document.currentScript.src.replace(/ropa\.js.*$/, '') : 'ropa/';
+const TPL = { playera: {W:780, H:870, U:6.9}, sudadera: {W:738, H:1044, U:6.0} };
+const U = { playera: TPL.playera.U, sudadera: TPL.sudadera.U };
 const RECT = {
-  playera: { frente:[222,132,156,194], pecho:[334,124,50,50], espalda:[216,118,167,222], nuca:[278,82,44,22] },
-  sudadera: { frente:[232,210,135,130], pecho:[331,192,49,49], espalda:[219,264,162,184] }
+  playera: { frente:[304,236,193,242], pecho:[440,228,62,62], espalda:[277,218,207,276], nuca:[352,190,56,28] },
+  sudadera: { frente:[307,368,150,150], pecho:[436,352,54,54], espalda:[266,336,180,204] }
 };
-const VB = '20 -40 560 590';
-const mirror = d => d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (m, x, y) => (600 - x) + ',' + y);
-const TEE = {
-  body: n => `M250,62 ${n} C380,70 420,80 450,92 C480,112 520,160 540,214 L482,248 C470,232 458,218 448,206 C450,300 452,420 452,516 C380,522 220,522 148,516 C148,420 150,300 152,206 C142,218 130,232 118,248 L60,214 C80,160 120,112 150,92 C180,80 220,70 250,62 Z`,
-  neckF: 'C268,98 332,98 350,62', neckB: 'C270,74 330,74 350,62'
-};
-const HOOD = {
-  body: n => `M230,118 ${n} C400,124 425,130 442,140 C480,190 505,330 512,480 L466,484 C460,380 450,300 438,240 C440,320 440,400 440,480 L160,480 C160,400 160,320 162,240 C150,300 140,380 134,484 L88,480 C95,330 120,190 158,140 C175,130 200,124 230,118 Z`,
-  neckF: 'C262,134 338,134 370,118', neckB: 'C262,124 338,124 370,118',
-  cuffL: 'M88,478 L134,482 L132,530 L90,528 Z', waist: 'M160,478 L440,478 L440,528 C380,532 220,532 160,528 Z',
-  hoodBack: 'M220,135 C205,70 240,22 300,20 C360,22 395,70 380,135 Z',
-  hoodIn: 'M246,142 C240,92 262,54 300,52 C338,54 360,92 354,142 C348,162 324,176 300,182 C276,176 252,162 246,142 Z',
-  hoodOnBack: 'M222,122 C205,60 245,18 300,16 C355,18 395,60 378,122 C372,200 340,246 300,252 C260,246 228,200 222,122 Z'
-};
-const both = d => [d, mirror(d)];
-
-function silhouette(p, v){
-  if (p === 'playera') return [TEE.body(v === 'front' ? TEE.neckF : TEE.neckB)];
-  return [HOOD.body(v === 'front' ? HOOD.neckF : HOOD.neckB), ...both(HOOD.cuffL), HOOD.waist, v === 'front' ? HOOD.hoodBack : HOOD.hoodOnBack];
+const VIEWS = {front:'frente', back:'espalda'};
+const tplCache = {}, colCache = new Map();
+function loadImg(src){ return new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = src; }); }
+async function tpl(p, v){
+  const k = p + v; if (tplCache[k]) return tplCache[k];
+  return tplCache[k] = (async () => {
+    const f = `${BASE}img/${p}-${VIEWS[v]}`;
+    const [im, hg] = await Promise.all([loadImg(f + '.webp'), loadImg(f + '-gancho.webp')]);
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const data = x.getImageData(0, 0, c.width, c.height);
+    // sombra para los estampados: solo oscurece donde la tela hace pliegues
+    const sh = x.createImageData(c.width, c.height);
+    for (let i = 0; i < data.data.length; i += 4){ const s = data.data[i] / 170, g = Math.min(255, Math.round(255 * Math.min(1, s / .97))); sh.data[i] = sh.data[i+1] = sh.data[i+2] = g; sh.data[i+3] = data.data[i+3]; }
+    x.putImageData(sh, 0, 0);
+    const hc = document.createElement('canvas'); hc.width = c.width; hc.height = c.height; hc.getContext('2d').drawImage(hg, 0, 0);
+    return {W: c.width, H: c.height, data, fold: c.toDataURL('image/png'), hang: hc.toDataURL('image/png'), mask: f + '.webp'};
+  })();
 }
-const stroke = (d, w, col, op, f) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity="${op}"${f ? ` filter="url(#${f})"` : ''}/>`;
-
-// Arma el SVG de la prenda. prints = contenido del grupo de estampados (se reemplaza al arrastrar)
-function garmentSVG(o){
-  const {p, v, col, prints = '', guides = '', id = 'rp'} = o;
-  const dark = lum(col.hex) < .12, light = lum(col.hex) > .55;
-  const sh = light ? .75 : dark ? 1.25 : 1, hi = dark ? 2.1 : light ? .7 : 1.15;
-  const base = col.hex, sil = silhouette(p, v);
-  const SD = (d, w, op) => stroke(d, w, '#000', (op*sh).toFixed(3), id+'b');
-  const HL = (d, w, op) => stroke(d, w, '#fff', (op*hi).toFixed(3), id+'b2');
-  const rib = d => `<path d="${d}" fill="#000" opacity="${(.05*sh).toFixed(3)}"/><path d="${d}" fill="url(#${id}rib)"/>`;
-  let under = '', over = '', hook = '', back = '';
-  if (p === 'playera'){
-    hook = `<path d="M300,60 L300,26 C300,6 327,4 329,22" fill="none" stroke="#8e8e8e" stroke-width="4.2" stroke-linecap="round"/><path d="M301,58 L301,27" stroke="#d9d9d9" stroke-width="1.2" opacity=".8"/>`;
-    if (v === 'front'){
-      const inner = 'M250,62 C272,55 328,55 350,62 C332,98 268,98 250,62 Z';
-      back += `<clipPath id="${id}nk"><path d="${inner}"/></clipPath><path d="${inner}" fill="${mix(base,'#000',.42)}"/>
-        <g clip-path="url(#${id}nk)"><path d="M252,74 C280,64 320,64 348,74 L348,84 C320,74 280,74 252,84 Z" fill="#c38c4c"/><path d="M252,74 C280,64 320,64 348,74" stroke="#e2b57a" stroke-width="1.5" fill="none"/>${SD('M256,70 C280,92 320,92 344,70',10,.35)}</g>
-        ${stroke('M250,62 C272,55 328,55 350,62', 7, mix(base,'#000',.16), 1)}`;
-      over += stroke('M250,62 C268,98 332,98 350,62', 10, mix(base,'#000',.1), 1) + stroke('M253,66 C270,99 330,99 347,66', 1, '#000', .25) + stroke('M245,62 C262,106 338,106 355,62', 1.2, '#000', .18);
-    } else {
-      over += stroke('M250,62 C270,74 330,74 350,62', 10, mix(base,'#000',.1), 1) + stroke('M246,63 C268,82 332,82 354,63', 1.2, '#000', .18);
-    }
-    over += SD('M156,212 C186,250 200,300 206,360',22,.16) + SD('M444,212 C414,250 400,300 394,360',22,.16)
-      + SD('M225,430 C238,465 242,495 238,516',16,.1) + SD('M378,436 C366,470 362,495 364,516',16,.1)
-      + SD('M120,246 C130,232 142,218 152,206',14,.2) + SD('M480,246 C470,232 458,218 448,206',14,.2)
-      + SD('M152,206 L150,516',26,.2) + SD('M448,206 L452,516',26,.2) + SD('M148,512 L452,512',12,.14)
-      + HL('M300,140 L300,470',120,.05) + HL('M150,100 C120,140 95,180 80,215',18,.1) + HL('M450,100 C480,140 505,180 520,215',18,.1)
-      + HL('M210,150 C230,250 240,330 238,420',22,.05)
-      + stroke('M150,92 C156,130 156,170 152,206',1.4,'#000',.24) + stroke('M450,92 C444,130 444,170 448,206',1.4,'#000',.24)
-      + `<g stroke="#000" stroke-width="1" fill="none" stroke-dasharray="3 3" opacity=".22"><path d="M150,503 C220,509 380,509 450,503"/><path d="M66,202 L124,236"/><path d="M534,202 L476,236"/></g>`;
-  } else {
-    const hookD = 'M300,24 L300,-4 C300,-26 327,-28 329,-10';
-    hook = `<path d="${hookD}" fill="none" stroke="#8e8e8e" stroke-width="4.2" stroke-linecap="round"/>`;
-    const cuffs = both(HOOD.cuffL);
-    if (v === 'front'){
-      back += `<path d="${HOOD.hoodBack}" fill="${mix(base,'#000',.1)}"/>`;
-      over += HL('M230,122 C218,70 250,30 300,28',12,.12) + HL('M370,122 C382,70 350,30 300,28',12,.08);
-      under += SD('M226,120 C214,70 246,30 300,28',14,.18) + SD('M374,120 C386,70 354,30 300,28',14,.18);
-      const pocket = 'M206,362 L394,362 C400,402 414,442 424,480 L176,480 C186,442 200,402 206,362 Z';
-      over += `<path d="${HOOD.hoodIn}" fill="${mix(base,'#000',.45)}"/>` + stroke('M258,140 C258,100 274,72 300,70 C326,72 342,100 342,140',20,'#000',.25)
-        + SD('M232,150 C270,198 330,198 368,150',26,.24)
-        + stroke('M354,140 C348,162 324,178 292,186',13,mix(base,'#fff',.04),1) + stroke('M360,142 C352,168 326,184 292,192',1.2,'#000',.25)
-        + stroke('M246,140 C252,162 276,178 308,186',13,mix(base,'#fff',.06),1) + stroke('M240,142 C248,168 274,184 308,192',1.2,'#000',.28)
-        + `<path d="${pocket}" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.4"/>` + stroke('M206,363 L394,363',1,'#fff',(.12*hi).toFixed(3))
-        + `<path d="M210,368 L390,368" stroke="#000" stroke-opacity=".2" stroke-dasharray="3 3" fill="none"/>`
-        + SD('M210,364 C202,404 188,444 180,478',9,.3) + SD('M390,364 C398,404 412,444 420,478',9,.3) + SD('M206,364 L394,364',6,.12)
-        + HL('M216,372 C210,410 200,446 194,476',6,.12) + HL('M384,372 C390,410 400,446 406,476',6,.12);
-    } else {
-      under += SD('M232,180 C250,244 280,266 300,268 C320,266 350,244 368,180',18,.24);
-      over += `<clipPath id="${id}hb"><path d="${HOOD.hoodOnBack}"/></clipPath><path d="${HOOD.hoodOnBack}" fill="${base}"/><g clip-path="url(#${id}hb)">${noiseR()}</g>`
-        + stroke('M300,18 L300,250',1.4,'#000',.26) + stroke('M303,20 L303,248',1,'#000',.14)
-        + SD('M226,120 C222,180 250,232 296,248',18,.2) + SD('M374,120 C378,180 350,232 304,248',18,.2)
-        + HL('M262,40 C240,70 236,120 250,170',18,.1) + HL('M338,40 C360,70 364,120 350,170',18,.06)
-        + stroke(HOOD.hoodOnBack,1.2,'#000',.3) + HL('M226,118 C214,66 250,26 300,24 C350,26 386,66 374,118',8,.12) + stroke('M224,122 C230,196 262,244 300,250 C338,244 370,196 376,122',2,'#fff',(.07*hi).toFixed(3));
-    }
-    over += SD('M162,244 C150,300 142,380 136,482',20,.22) + SD('M438,244 C450,300 458,380 464,482',20,.22)
-      + SD('M98,340 C110,332 126,332 140,342',8,.18) + SD('M502,340 C490,332 474,332 460,342',8,.18)
-      + SD('M94,395 C108,388 122,390 136,398',8,.14) + SD('M506,395 C492,388 478,390 464,398',8,.14)
-      + SD('M163,250 L161,478',24,.18) + SD('M437,250 L439,478',24,.18) + SD('M170,470 C250,478 350,478 430,470',14,.18)
-      + HL('M158,148 C128,200 108,300 100,470',20,.1) + HL('M442,148 C472,200 492,300 500,470',20,.1) + HL('M300,210 L300,450',130,.045)
-      + stroke('M158,140 C166,170 166,210 162,240',1.4,'#000',.24) + stroke('M442,140 C434,170 434,210 438,240',1.4,'#000',.24)
-      + rib(HOOD.waist) + cuffs.map(rib).join('')
-      + stroke('M160,479 L440,479',1.2,'#000',.22) + stroke('M88,479 L134,483',1.2,'#000',.22) + stroke('M512,479 L466,483',1.2,'#000',.22)
-      + SD('M164,524 C220,530 380,530 436,524',6,.16);
-    if (v === 'front'){
-      const cord = lum(base) > .6 ? mix(base,'#000',.06) : mix(base,'#fff',.14);
-      over += `<g fill="${mix(base,'#000',.55)}" stroke="#b9b9b9" stroke-width="1.6"><circle cx="282" cy="176" r="3.6"/><circle cx="318" cy="176" r="3.6"/></g>`
-        + stroke('M282,178 C279,222 285,262 279,302',5.5,'#000',.25,id+'b3') + stroke('M318,178 C322,226 315,264 322,308',5.5,'#000',.25,id+'b3')
-        + stroke('M282,178 C279,222 285,262 279,302',5,cord,1) + stroke('M318,178 C322,226 315,264 322,308',5,cord,1)
-        + stroke('M279,302 L278,318',5.4,'#c9c9c9',1) + stroke('M322,308 L323,324',5.4,'#c9c9c9',1);
-    }
+async function colored(p, v, col){
+  const k = [p, v, col.hex, !!col.jaspe].join('|'); if (colCache.has(k)) return colCache.get(k);
+  const t = await tpl(p, v), [r, g, b] = hex2rgb(col.hex), L = lum(col.hex), light = L > .45, dark = L < .03;
+  const c = document.createElement('canvas'); c.width = t.W; c.height = t.H;
+  const x = c.getContext('2d'), out = x.createImageData(t.W, t.H), d = t.data.data, o = out.data;
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < d.length; i += 4){
+    if (!d[i+3]) continue;
+    let s = d[i] / 170; if (light) s = 1 - .72 * (1 - s);
+    const hl = (s - 1) * (dark ? 55 : light ? 18 : 38);
+    let n = 0; if (col.jaspe) n = (rnd() - .5) * 34 + ((i >> 2) % t.W % 3 === 0 ? 6 : 0);
+    o[i] = r*s + hl + n; o[i+1] = g*s + hl + n; o[i+2] = b*s + hl + n; o[i+3] = d[i+3];
   }
-  const noise = noiseR();
-  function noiseR(){ return `<rect x="20" y="-40" width="560" height="590" filter="url(#${id}n)" opacity="${dark ? .42 : light ? .1 : .2}"/>` + (col.jaspe ? `<rect x="20" y="-40" width="560" height="590" filter="url(#${id}j)" opacity=".55"/>` : ''); }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB}" class="rp-svg">
+  x.putImageData(out, 0, 0);
+  const url = c.toDataURL('image/png'); colCache.set(k, url); return url;
+}
+// Arma el SVG de la prenda (necesita la plantilla y el color ya calculados). prints = estampados.
+function garmentSVG(o){
+  const {p, v, prints = '', guides = '', id = 'rp', base, t} = o;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${t.W} ${t.H}" class="rp-svg">
 <defs>
-  <clipPath id="${id}c">${sil.map(d => `<path d="${d}"/>`).join('')}</clipPath>
-  <filter id="${id}b" filterUnits="userSpaceOnUse" x="-100" y="-140" width="800" height="800"><feGaussianBlur stdDeviation="9"/></filter>
-  <filter id="${id}b2" filterUnits="userSpaceOnUse" x="-100" y="-140" width="800" height="800"><feGaussianBlur stdDeviation="14"/></filter>
-  <filter id="${id}b3" filterUnits="userSpaceOnUse" x="-100" y="-140" width="800" height="800"><feGaussianBlur stdDeviation="2.5"/></filter>
-  <filter id="${id}sh" filterUnits="userSpaceOnUse" x="-100" y="-140" width="800" height="800"><feGaussianBlur stdDeviation="12"/></filter>
-  <filter id="${id}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.5" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.3 0 0 0 -.52"/></filter>
-  <filter id="${id}j" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.4 .32" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -2.2 0 0 0 1.05"/></filter>
-  <linearGradient id="${id}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${(.07*hi).toFixed(3)}"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${(.14*sh).toFixed(3)}"/></linearGradient>
-  <pattern id="${id}rib" width="5" height="10" patternUnits="userSpaceOnUse"><rect width="1.6" height="10" fill="#000" opacity=".16"/><rect x="2.6" width="1" height="10" fill="#fff" opacity=".06"/></pattern>
+  <filter id="${id}sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="6" dy="14" stdDeviation="12" flood-color="#2a2014" flood-opacity=".22"/></filter>
+  <mask id="${id}gm" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="${t.W}" height="${t.H}"><image href="${base}" width="${t.W}" height="${t.H}"/></mask>
+  <mask id="${id}pm" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="${t.W}" height="${t.H}"><use href="#${id}Prints"/></mask>
 </defs>
-<g opacity=".2" filter="url(#${id}sh)" transform="translate(6,14)">${sil.map(d => `<path d="${d}"/>`).join('')}</g>
-${back}${hook}
-<g clip-path="url(#${id}c)">
-  ${sil.map(d => `<path d="${d}" fill="${base}"/>`).join('')}
-  ${noise}${under}
-  <g id="${id}Prints">${prints}</g>
-  ${over}
-  <rect x="20" y="-40" width="560" height="590" fill="url(#${id}v)"/>
-</g>
+<image href="${base}" width="${t.W}" height="${t.H}" filter="url(#${id}sh)"/>
+<g mask="url(#${id}gm)"><g id="${id}Prints">${prints}</g></g>
+<image href="${t.fold}" width="${t.W}" height="${t.H}" mask="url(#${id}pm)" style="mix-blend-mode:multiply"/>
+<image href="${t.hang}" width="${t.W}" height="${t.H}"/>
 <g id="${id}Guides">${guides}</g>
 </svg>`;
 }
@@ -153,7 +90,7 @@ function freshDesigns(){
   Object.keys(C.prendas).forEach(p => {
     D[p] = {};
     C.prendas[p].zonas.forEach(z => D[p][z.id] = newDesign());
-    D[p].frente = newDesign({mode:'text', t1:'BE CAP', t2:'PACHUCA · HGO', size:75});
+    D[p].frente = newDesign({mode:'text', t1:'BE CAP', t2:'PACHUCA · HGO', size:92});
   });
   return D;
 }
@@ -225,8 +162,8 @@ function guidesFor(){
   if (S.step !== 2) return '';
   const z = ZON(S.zone); if (!z || z.vista !== S.v) return '';
   const [x, y, w, h] = RECT[S.p][z.id];
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="none" stroke="#fff" stroke-width="2.4" opacity=".75"/>
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="none" stroke="#151515" stroke-width="1.2" stroke-dasharray="5 4"/>`;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="none" stroke="#fff" stroke-width="3.4" opacity=".8"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="none" stroke="#151515" stroke-width="1.8" stroke-dasharray="7 5"/>`;
 }
 
 /* ---------- interfaz ---------- */
@@ -316,8 +253,15 @@ root.innerHTML = `
 </div>`;
 
 /* ---------- dibujo ---------- */
-function draw(){
-  $('#rpSvg').innerHTML = garmentSVG({p: S.p, v: S.v, col: COL(), prints: printsFor(S.p, S.v), guides: guidesFor()});
+let drawN = 0;
+async function draw(){
+  const n = ++drawN, p = S.p, v = S.v, col = COL();
+  let t, base;
+  try { [t, base] = await Promise.all([tpl(p, v), colored(p, v, col)]); }
+  catch(e){ console.error(e); $('#rpSvg').innerHTML = '<p class="rp-err">No se pudo cargar la prenda. Recarga la página.</p>'; return; }
+  if (n !== drawN) return;
+  $('#rpSvg').innerHTML = garmentSVG({p, v, t, base, prints: printsFor(p, v), guides: guidesFor()});
+  $('#rpStage').classList.add('ready');
   $$('#rpViews button').forEach(b => b.classList.toggle('on', b.dataset.v === S.v));
   const zs = PR().zonas.filter(z => artOf(S.D[S.p][z.id]));
   $('#rpSum').innerHTML = [PR().nombre + ' · ' + COL().n, C.tecnicas.find(t => t.id === S.tec).nombre, zs.length ? zs.map(z => z.nombre).join(' + ') : 'Sin estampado'].map(t => `<span>${esc(t)}</span>`).join('');
@@ -346,7 +290,8 @@ $('#rpViews').onclick = e => { const b = e.target.closest('button'); if (!b) ret
 
 /* 01 · prenda y técnica */
 function prendaUI(){
-  $('#rpPrendas').innerHTML = Object.entries(C.prendas).map(([k, p]) => `<button class="rp-prenda${k === S.p ? ' on' : ''}" data-p="${k}">${garmentSVG({p: k, v: 'front', col: {hex: k === S.p ? COL().hex : '#3a3936'}, id: 'th' + k})}<b>${esc(p.nombre)}</b><small>${esc(p.desc)}</small><span class="rp-pr">${p.precio != null ? 'Desde ' + money(p.precio) : 'Precio por definir'}</span></button>`).join('');
+  $('#rpPrendas').innerHTML = Object.entries(C.prendas).map(([k, p]) => `<button class="rp-prenda${k === S.p ? ' on' : ''}" data-p="${k}"><span class="rp-thumb" data-th="${k}"></span><b>${esc(p.nombre)}</b><small>${esc(p.desc)}</small><span class="rp-pr">${p.precio != null ? 'Desde ' + money(p.precio) : 'Precio por definir'}</span></button>`).join('');
+  Object.keys(C.prendas).forEach(async k => { const col = C.prendas[k].colores[S.col[k]]; try { const u = await colored(k, 'front', col); const el = root.querySelector(`[data-th="${k}"]`); if (el) el.innerHTML = `<img src="${u}" alt="">`; } catch(e){} });
   $('#rpTec').innerHTML = C.tecnicas.map(t => `<button class="rp-opt${t.id === S.tec ? ' on' : ''}" data-t="${t.id}"${t.activa ? '' : ' disabled'}><b>${esc(t.nombre)}</b><small>${esc(t.desc)}</small></button>`).join('');
   $('#rpSpecs').innerHTML = PR().specs.map(s => `<span>${esc(s)}</span>`).join('');
 }
@@ -492,8 +437,10 @@ $('#rpShot').onclick = async () => {
   const load = svg => new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
   try {
     for (const [i, v] of ['front', 'back'].entries()){
-      const im = await load(garmentSVG({p: S.p, v, col: COL(), prints: printsFor(S.p, v), id: 'ex' + v}).replace('<svg ', `<svg width="${W}" height="${H}" `));
-      x.drawImage(im, 40 + i*(W + 40), 40, W, H);
+      const [t, base] = await Promise.all([tpl(S.p, v), colored(S.p, v, COL())]);
+      const h = W * t.H / t.W, sc = Math.min(1, H / h), dw = W*sc, dh = h*sc;
+      const im = await load(garmentSVG({p: S.p, v, t, base, prints: printsFor(S.p, v), id: 'ex' + v}).replace('<svg ', `<svg width="${t.W}" height="${t.H}" `));
+      x.drawImage(im, 40 + i*(W + 40) + (W - dw)/2, 40 + (H - dh)/2, dw, dh);
       x.fillStyle = '#6f6a60'; x.font = '700 28px Manrope, system-ui, sans-serif'; x.textAlign = 'center';
       x.fillText(v === 'front' ? 'FRENTE' : 'ESPALDA', 40 + i*(W + 40) + W/2, H + 80);
     }

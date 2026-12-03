@@ -32,7 +32,9 @@
 .rp-note{font-size:13px;color:#a9a294;margin-top:10px;line-height:1.45}
 .rp-prendas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rp-prenda{border:1.5px solid rgba(255,255,255,.1);border-radius:16px;padding:12px 12px 14px;text-align:left;display:flex;flex-direction:column;gap:2px;background:#24221f;transition:border-color .2s}
-.rp-prenda svg{width:100%;height:120px;margin-bottom:6px;background:radial-gradient(circle at 50% 45%,#f4eee2,#d9cfbd);border-radius:12px;padding:6px}
+.rp-thumb{display:block;height:130px;margin-bottom:6px;background:radial-gradient(circle at 50% 45%,#f7f2e8,#ddd3c1);border-radius:12px;padding:8px}
+.rp-thumb img{width:100%;height:100%;object-fit:contain}
+.rp-err{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;color:var(--ink,#0f0e0c)}
 .rp-prenda b{font-size:16px}
 .rp-prenda small{color:#a9a294;font-size:12.5px}
 .rp-prenda.on{border-color:var(--yellow,#ffd24a)}
@@ -99,5 +101,5 @@
 .rp-btn.ghost{border:1.5px solid rgba(255,255,255,.3);color:#fff;flex:none;padding:0 18px}
 .rp-panel button:focus-visible,.rp-stage button:focus-visible,.rp-btn:focus-visible{outline:3px solid var(--yellow,#ffd24a);outline-offset:2px}
 @media (max-width:980px){.rp-grid{grid-template-columns:1fr}.rp-stage{min-height:540px}.rp-panel{min-height:0}.rp-body{max-height:none}}
-@media (max-width:560px){.rp-stage{min-height:440px;border-radius:20px}.rp-svgwrap{inset:60px 6px 50px}.rp-sum{display:none}.rp-hint{left:50%;right:auto;transform:translateX(-50%);white-space:nowrap}.rp-top{top:10px;left:10px;right:10px}.rp-tools button{width:40px;height:40px}.rp-views button{padding:0 12px}.rp-opts.c3{grid-template-columns:1fr 1fr 1fr}.rp-opt{padding:10px}.rp-body{padding:18px}.rp-prenda svg{height:100px}.rp-spec li{grid-template-columns:1fr;gap:2px}}
+@media (max-width:560px){.rp-stage{min-height:440px;border-radius:20px}.rp-svgwrap{inset:60px 6px 50px}.rp-sum{display:none}.rp-hint{left:50%;right:auto;transform:translateX(-50%);white-space:nowrap}.rp-top{top:10px;left:10px;right:10px}.rp-tools button{width:40px;height:40px}.rp-views button{padding:0 12px}.rp-opts.c3{grid-template-columns:1fr 1fr 1fr}.rp-opt{padding:10px}.rp-body{padding:18px}.rp-thumb{height:110px}.rp-spec li{grid-template-columns:1fr;gap:2px}}
 @media (prefers-reduced-motion:reduce){.rp-step.on{animation:none}}
