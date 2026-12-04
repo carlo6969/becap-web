@@ -22,11 +22,11 @@ const autoInk = bg => lum(bg) < .3 ? '#ffd24a' : '#151515';
    El color se aplica aquí, así cualquier color nuevo de config-ropa.js funciona solo.
    U = pixeles por cm (talla M); RECT = zonas de estampado en pixeles de la plantilla. */
 const BASE = (document.currentScript && document.currentScript.src) ? document.currentScript.src.replace(/ropa\.js.*$/, '') : 'ropa/';
-const TPL = { playera: {W:780, H:870, U:6.9}, sudadera: {W:738, H:1044, U:6.0} };
+const TPL = { playera: {W:1040, H:1160, U:9.2, vb:[110,110,820,900]}, sudadera: {W:984, H:1392, U:8.0, vb:[30,150,924,1200]} };
 const U = { playera: TPL.playera.U, sudadera: TPL.sudadera.U };
 const RECT = {
-  playera: { frente:[304,236,193,242], pecho:[440,228,62,62], espalda:[277,218,207,276], nuca:[352,190,56,28] },
-  sudadera: { frente:[307,368,150,150], pecho:[436,352,54,54], espalda:[266,336,180,204] }
+  playera: { frente:[405,315,257,323], pecho:[587,304,83,83], espalda:[369,291,276,368], nuca:[469,253,75,37] },
+  sudadera: { frente:[409,491,200,200], pecho:[581,469,72,72], espalda:[355,448,240,272] }
 };
 const VIEWS = {front:'frente', back:'espalda'};
 const tplCache = {}, colCache = new Map();
@@ -65,8 +65,8 @@ async function colored(p, v, col){
 }
 // Arma el SVG de la prenda (necesita la plantilla y el color ya calculados). prints = estampados.
 function garmentSVG(o){
-  const {p, v, prints = '', guides = '', id = 'rp', base, t} = o;
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${t.W} ${t.H}" class="rp-svg">
+  const {p, v, prints = '', guides = '', id = 'rp', base, t} = o, vb = TPL[p].vb;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${vb.join(' ')}" class="rp-svg">
 <defs>
   <filter id="${id}sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="6" dy="14" stdDeviation="12" flood-color="#2a2014" flood-opacity=".22"/></filter>
   <mask id="${id}gm" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="${t.W}" height="${t.H}"><image href="${base}" width="${t.W}" height="${t.H}"/></mask>
@@ -438,8 +438,8 @@ $('#rpShot').onclick = async () => {
   try {
     for (const [i, v] of ['front', 'back'].entries()){
       const [t, base] = await Promise.all([tpl(S.p, v), colored(S.p, v, COL())]);
-      const h = W * t.H / t.W, sc = Math.min(1, H / h), dw = W*sc, dh = h*sc;
-      const im = await load(garmentSVG({p: S.p, v, t, base, prints: printsFor(S.p, v), id: 'ex' + v}).replace('<svg ', `<svg width="${t.W}" height="${t.H}" `));
+      const vb = TPL[S.p].vb, h = W * vb[3] / vb[2], sc = Math.min(1, H / h), dw = W*sc, dh = h*sc;
+      const im = await load(garmentSVG({p: S.p, v, t, base, prints: printsFor(S.p, v), id: 'ex' + v}).replace('<svg ', `<svg width="${vb[2]}" height="${vb[3]}" `));
       x.drawImage(im, 40 + i*(W + 40) + (W - dw)/2, 40 + (H - dh)/2, dw, dh);
       x.fillStyle = '#6f6a60'; x.font = '700 28px Manrope, system-ui, sans-serif'; x.textAlign = 'center';
       x.fillText(v === 'front' ? 'FRENTE' : 'ESPALDA', 40 + i*(W + 40) + W/2, H + 80);

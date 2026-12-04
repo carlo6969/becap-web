@@ -5,7 +5,7 @@
 .rp-ic{width:20px;height:20px;flex:none}
 .rp-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:22px;position:relative}
 .rp-stage{position:relative;border-radius:26px;background:radial-gradient(120% 90% at 50% 30%,#fbf7ef 0%,#ece4d4 60%,#dcd1bd 100%);min-height:620px;overflow:hidden;border:1px solid rgba(15,14,12,.08)}
-.rp-svgwrap{position:absolute;inset:70px 24px 56px;touch-action:none}
+.rp-svgwrap{position:absolute;inset:62px 12px 44px;touch-action:none}
 .rp-svgwrap .rp-svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
 .rp-top{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;gap:10px;z-index:3}
 .rp-views{display:flex;gap:4px;background:rgba(255,255,255,.75);backdrop-filter:blur(8px);padding:4px;border-radius:99px}
